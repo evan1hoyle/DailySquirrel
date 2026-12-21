@@ -15,3 +15,5 @@ try:
     print(found[0] if found else resend.call('POST', '/segments', {'name': NAME})['id'])
 except resend.ResendError as e:
     sys.exit(f'{e}: {e.detail}\nThe API key needs "Full access".')
+except OSError as e:
+    sys.exit(f'Could not reach Resend: {e}\nNothing was changed. Please run this again.')
