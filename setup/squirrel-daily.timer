@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Squirrel at 8 am Eastern
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

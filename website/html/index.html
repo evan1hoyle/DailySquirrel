@@ -247,6 +247,13 @@
 
 
 
+        /* Newsletter sign-up */
+        .signup-form { display: flex; flex-wrap: wrap; gap: 10px; }
+        .signup-form input[type=email] { flex: 1 1 200px; min-width: 0; padding: 10px 14px; border: 2px solid var(--acorn-tan); border-radius: 20px; font: inherit; font-size: 1rem; color: #3d2b1f; background: #fff; }
+        .signup-form .btn-moonlight { margin: 0; }
+        .signup-form .btn-moonlight:disabled { opacity: 0.6; cursor: default; }
+        .signup-extra { display: none; }
+
     </style>
 </head>
 <body id="main-body">
@@ -328,6 +335,18 @@
                 <li>Debate with a Grumpy Owl</li>
                 <li>Mandatory Nap</li>
             </ul>
+        </section>
+
+        <section class="card" id="daily-squirrel">
+            <h3>The Daily Squirrel 💌</h3>
+            <p>One squirrel photo and one squirrel fact in your inbox every morning.</p>
+            <form class="signup-form" id="signup-form">
+                <input type="email" id="signup-email" placeholder="Your email address" aria-label="Email address" autocomplete="email" maxlength="254" required>
+                <input type="text" class="signup-extra" id="signup-nickname" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <button class="btn-moonlight" type="submit">Send me squirrels</button>
+            </form>
+            <p id="signup-message" role="status" style="margin-bottom: 0;"></p>
+            <p style="font-size: 0.75rem; margin-bottom: 0;">Unsubscribe any time. Your address is kept by our email service, Resend, and not on this website.</p>
         </section>
 
         <button class="btn-squeak" onclick="alert('Squeak! Chester is currently busy burying secrets. Check back later!')">SEND A SQUEAK</button>
@@ -482,6 +501,26 @@
             document.body.appendChild(leaf);
             setTimeout(() => leaf.remove(), 7000);
         }
+
+        document.getElementById('signup-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target, button = form.querySelector('button'), message = document.getElementById('signup-message');
+            button.disabled = true;
+            message.textContent = 'Sending...';
+            try {
+                const response = await fetch('/api/subscribe', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: document.getElementById('signup-email').value, nickname: document.getElementById('signup-nickname').value })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error);
+                message.textContent = 'Almost there! Check your inbox for a link to confirm.';
+                form.reset();
+            } catch (err) {
+                message.textContent = err instanceof TypeError || err instanceof SyntaxError ? 'Something went wrong. Please try again later.' : err.message;
+            }
+            button.disabled = false;
+        });
 
         setInterval(createLeaf, 800);
 

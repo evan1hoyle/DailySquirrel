@@ -1,0 +1,22 @@
+[Unit]
+Description=Daily Squirrel sign-up API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/var/www/chesteracornson
+ExecStart=/usr/bin/python3 -B signup_server.py
+EnvironmentFile=/etc/dailysquirrel.env
+Environment=PORT=4100
+DynamicUser=yes
+Restart=on-failure
+RestartSec=5
+MemoryMax=128M
+TasksMax=64
+ProtectHome=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

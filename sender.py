@@ -1,93 +1,109 @@
-import requests
-import smtplib
-import logging
-import random
+"""Send the Daily Squirrel to the Resend list. The subscriber addresses stay in Resend.
+
+  sender.py                  send today's email to the list (at most once a day)
+  sender.py --test ADDRESS   send one sample to a single address
+  sender.py --preview        print the email's HTML and send nothing
+"""
+import html
+import json
 import os
-from email.message import EmailMessage
+import random
+import sys
+import urllib.parse
+import urllib.request
 from datetime import datetime
+from pathlib import Path
+
+import resend_api as resend
 from squirrel_data import SQUIRREL_FACTS
 
-from config import *
+UNSPLASH_ACCESS_KEY = os.environ.get('UNSPLASH_ACCESS_KEY', '')
+STATE = Path(os.environ.get('STATE_DIRECTORY', '.'))
+HISTORY_FILE, LAST_SENT_FILE = STATE / 'sent_squirrels.txt', STATE / 'last_sent.txt'
+SITE_PHOTOS = ['squirrel.jpg', 'squirrel1.jpg', 'squirrel2.jpg', 'squirrel3.jpg', 'squirrel4.jpg']
 
 
-logging.basicConfig(
-    filename=LOG_FILE,
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
-)
-
-now = lambda: datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-WEBSITE_URL = "http://chesteracornson.duckdns.org:8080/"
+def read(path):
+    return path.read_text() if path.exists() else ''
 
 
-def get_unique_squirrel():
-    if os.path.exists(HISTORY_FILE):
-        with open(HISTORY_FILE, 'r') as f:
-            sent_ids = f.read().splitlines()
-    else:
-        sent_ids = []
-
-    for _ in range(5):
-        url = f"https://api.unsplash.com/photos/random?query=squirrel&client_id={UNSPLASH_ACCESS_KEY}&sig={os.urandom(8).hex()}"
+def get_photo():
+    """A new Unsplash photo, or one of the site's own if Unsplash is unavailable: (id, url, credit)."""
+    sent = read(HISTORY_FILE).split()
+    for _ in range(5 if UNSPLASH_ACCESS_KEY else 0):
         try:
-            response = requests.get(url, timeout=10)
-            if response.status_code == 200:
-                data = response.json()
-                if data['id'] not in sent_ids:
-                    with open(HISTORY_FILE, 'a') as f:
-                        f.write(data['id'] + '\n')
-                    return data['urls']['regular']
+            request = urllib.request.Request(
+                'https://api.unsplash.com/photos/random?query=squirrel&content_filter=high',
+                headers={'Authorization': f'Client-ID {UNSPLASH_ACCESS_KEY}', 'User-Agent': resend.CLIENT_NAME})
+            with urllib.request.urlopen(request, timeout=10) as response:
+                photo = json.load(response)
+            if photo['id'] not in sent:
+                return photo['id'], photo['urls']['regular'], (photo['user']['name'], photo['user']['links']['html'])
         except Exception as e:
-            logging.error(f"API Error: {e}")
-    return None
+            print(f'Unsplash error: {type(e).__name__} {getattr(e, "code", "")}', file=sys.stderr)
+            break
+    return None, f'{resend.SITE_URL}/pics/{random.choice(SITE_PHOTOS)}', None
 
-def send_email(image_url,email):
-    fact = random.choice(SQUIRREL_FACTS)
-    msg = EmailMessage()
-    msg['Subject'] = f"Daily Squirrel: {datetime.now().strftime('%B %d')}"
-    msg['From'] = SENDER_EMAIL
-    msg['To'] = email
-    
-    msg.set_content(f"Daily Fact: {fact}\nView Image: {image_url}")
-    msg.add_alternative(f"""\
-    <html>
-      <body style="font-family: Arial, sans-serif; color: #333;">
-        <h2 style="color: #8B4513;">🐿️ Your Daily Squirrel Dispatch</h2>
-        <div style="background-color: #f4f4f4; padding: 15px; border-radius: 8px; border-left: 5px solid #8B4513;">
-            <strong>Did you know?</strong> {fact}
-        </div>
-        <br>
-        <img src="{image_url}" style="width:100%; max-width:500px; border-radius: 15px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-        <div style="margin-top: 25px; padding-top: 15px; text-align: center; border-top: 1px solid #eee;">
-            <p style="margin-bottom: 5px;">Want more Chester Acornson?</p>
-            <a href="{WEBSITE_URL}" style="display: inline-block; padding: 10px 20px; background-color: #8B4513; color: #ffffff; text-decoration: none; border-radius: 5px; font-weight: bold;">Visit the Squirrel HQ</a>
-            <p style="font-size: 0.85em; color: #888; margin-top: 20px;">Stay bright and bushy-tailed!</p>
-        </div>
-        <p style="font-size: 0.8em; color: #777;">Stay bright and bushy-tailed!</p>
-      </body>
-    </html>
-    """, subtype='html')
 
+def build(image_url, credit, unsubscribe):
+    fact, img = random.choice(SQUIRREL_FACTS), html.escape(image_url)
+    credit_html = credit_text = ''
+    if credit:
+        credit_html = (f'<p style="font-size:.75em;color:#888">Photo by <a href="{html.escape(credit[1])}">{html.escape(credit[0])}</a>'
+                       ' on <a href="https://unsplash.com/">Unsplash</a></p>')
+        credit_text = f'\nPhoto by {credit[0]} on Unsplash'
+    return {
+        'subject': f'Daily Squirrel: {datetime.now().strftime("%B %d")}',
+        'text': f'Daily fact: {fact}\n\nToday\'s squirrel: {image_url}{credit_text}\n\n'
+                f'Visit Chester: {resend.SITE_URL}\nUnsubscribe: {unsubscribe}',
+        'html': f'''<div style="font-family:Arial,sans-serif;color:#333;max-width:500px">
+<h2 style="color:#8B4513">🐿️ Your Daily Squirrel Dispatch</h2>
+<div style="background:#f4f4f4;padding:15px;border-radius:8px;border-left:5px solid #8B4513"><strong>Did you know?</strong> {html.escape(fact)}</div>
+<br><img src="{img}" alt="Today's squirrel" style="width:100%;max-width:500px;border-radius:15px">{credit_html}
+<div style="margin-top:25px;padding-top:15px;text-align:center;border-top:1px solid #eee">
+<p>Want more Chester Acornson?</p>
+<a href="{resend.SITE_URL}" style="display:inline-block;padding:10px 20px;background:#8B4513;color:#fff;text-decoration:none;border-radius:5px;font-weight:bold">Visit the Squirrel HQ</a>
+<p style="font-size:.85em;color:#888;margin-top:20px">Stay bright and bushy-tailed!</p>
+<p style="font-size:.75em;color:#888"><a href="{unsubscribe}" style="color:#888">Unsubscribe</a></p></div></div>'''}
+
+
+def send_daily():
+    today = datetime.now().strftime('%Y-%m-%d')
+    if read(LAST_SENT_FILE).strip() == today:
+        return print('Already sent today.')
+    people = resend.call('GET', f'/contacts?limit=1&segment_id={urllib.parse.quote(resend.SEGMENT_ID)}')
+    if not people.get('data'):
+        return print('No subscribers yet; nothing sent.')
+    photo_id, url, credit = get_photo()
     try:
-        with smtplib.SMTP_SSL('smtp.gmail.com', 465) as smtp:
-            smtp.login(SENDER_EMAIL, SENDER_PASSWORD)
-            smtp.send_message(msg)
-        logging.info(f"SUCCESS: Sent squirrel and fact: '{fact[:30]}...'")
-        logging.info(f"SUCCESS: Email sent to [{email}]")
-        logging.info(f"IMAGE URL: {image_url}")
-    except Exception as e:
-        logging.error(f"FAILED to send email: {e}")
-        raise e
+        resend.call('POST', '/broadcasts', {
+            'segment_id': resend.SEGMENT_ID, 'from': resend.MAIL_FROM, 'name': f'Daily Squirrel {today}',
+            'send': True, **build(url, credit, '{{{RESEND_UNSUBSCRIBE_URL}}}')})
+    except OSError:
+        LAST_SENT_FILE.write_text(today)  # no answer: it may have gone out, so do not risk a second copy
+        raise
+    LAST_SENT_FILE.write_text(today)
+    if photo_id:
+        with HISTORY_FILE.open('a') as f:
+            f.write(photo_id + '\n')
+    print('Squirrel dispatched.')
 
-if __name__ == "__main__":
-    logging.info("--- Squirrel Script Started ---")
-    img = get_unique_squirrel()
-    if img:
-        for person in RECIPIENTS:
-            send_email(img,person)
-        print(f"[{now()}] Squirrel dispatched successfully!")
+
+def main():
+    args = sys.argv[1:]
+    if args == ['--preview']:
+        print(build(*get_photo()[1:], resend.SITE_URL)['html'])
+    elif len(args) == 2 and args[0] == '--test':
+        resend.call('POST', '/emails', {'from': resend.MAIL_FROM, 'to': [args[1]], **build(*get_photo()[1:], resend.SITE_URL)})
+        print('Test email sent.')
+    elif not args:
+        send_daily()
     else:
-        print(f"[{now()}] Failed to find a squirrel. They must be hiding.")
-        logging.warning("Script ended early because no image was found.")
-    logging.info("--- Squirrel Script Finished ---")
+        sys.exit(__doc__)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except resend.ResendError as e:
+        sys.exit(f'{e}' + (f': {e.detail}' if e.status in (401, 403) else ''))
