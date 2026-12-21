@@ -9,6 +9,7 @@ import json
 import os
 import random
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -79,6 +80,8 @@ def send_daily():
         resend.call('POST', '/broadcasts', {
             'segment_id': resend.SEGMENT_ID, 'from': resend.MAIL_FROM, 'name': f'Daily Squirrel {today}',
             'send': True, **build(url, credit, '{{{RESEND_UNSUBSCRIBE_URL}}}')})
+    except urllib.error.URLError:
+        raise  # never reached Resend, so it is safe to run again
     except OSError:
         LAST_SENT_FILE.write_text(today)  # no answer: it may have gone out, so do not risk a second copy
         raise
@@ -107,3 +110,5 @@ if __name__ == '__main__':
         main()
     except resend.ResendError as e:
         sys.exit(f'{e}' + (f': {e.detail}' if e.status in (401, 403) else ''))
+    except OSError as e:
+        sys.exit(f'Could not reach Resend: {e}')
