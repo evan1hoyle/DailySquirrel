@@ -1,21 +1,43 @@
+# Daily Squirrel
 
-# set up cron 
-<https://crontab.guru/>
+[chesteracornson.com](https://chesteracornson.com), plus a daily squirrel photo and fact by email.
 
-runs every day at 8 am `0 8 * * * /usr/bin/python3 /path/to/your/squirrel_sender.py`
+## How the emails work
 
-# set up config.py 
+- The site's form calls `signup_server.py`, which emails a confirmation link through
+  [Resend](https://resend.com). Only after someone confirms is their address added to the
+  "Daily Squirrel" segment in Resend.
+- `sender.py` runs at 8 am Eastern and asks Resend to send that day's email to the segment.
+  Resend handles unsubscribes.
+- Subscriber addresses are kept only in Resend. The server does not write them to files or logs.
 
+To add someone by hand, add them as a contact in the
+[Resend dashboard](https://resend.com/audience) and put them in the "Daily Squirrel" segment.
+
+Resend's free plan covers 1,000 contacts and 100 single emails (such as confirmations) a day.
+The sign-up service stops at 80 confirmations a day.
+
+## Server setup
+
+1. Add `chesteracornson.com` at <https://resend.com/domains>, create the DNS records it shows,
+   and wait until it says "Verified".
+2. Create an API key with "Full access" at <https://resend.com/api-keys>. Optionally, get an
+   [Unsplash](https://unsplash.com/developers) access key; without one, the emails use the site's photos.
+3. On the server, with this repo in `/var/www/chesteracornson`:
+
+   ```sh
+   sudo bash /var/www/chesteracornson/setup/install.sh
+   ```
+
+It asks for the keys and stores them in `/etc/dailysquirrel.env`, readable only by root. It is safe
+to run again, and should be after changing anything in `setup/`.
+
+## Useful commands on the server
+
+```sh
+systemctl list-timers squirrel-daily.timer     # when the next email goes out
+sudo systemctl start squirrel-daily            # send today's email now (at most once a day)
+sudo journalctl -u squirrel-daily -u squirrel-signup -n 50
 ```
-UNSPLASH_ACCESS_KEY = 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXX'
-SENDER_EMAIL = 'example@example.com'
-SENDER_PASSWORD = 'XXXXXXXXXXXXXXXXXXXXXXXXXXXX'
-HISTORY_FILE = 'sent_squirrels.txt'
-LOG_FILE = 'squirrel_log.txt'
-RECIPIENTS = [
-    'example@example.com'
-    'example@example.com'
-]
 
-```
-
+`python3 sender.py --preview` prints an email without sending anything.

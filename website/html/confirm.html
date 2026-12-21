@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <title>Confirm your Daily Squirrel</title>
+    <style>
+        body { background: #fdfae6; color: #3d2b1f; font-family: 'Trebuchet MS', sans-serif; margin: 0; padding: 3rem 1rem; }
+        main { max-width: 420px; margin: 0 auto; background: #fff; border: 3px dashed #d2b48c; border-radius: 30px 10px 30px 10px; padding: 1.5rem; box-shadow: 5px 5px 0 #4e6e5d; text-align: center; }
+        h1 { color: #4e6e5d; font-size: 1.5rem; }
+        button { background: #b33939; color: #fff; border: 0; border-radius: 30px; padding: 14px 28px; font-size: 1.05rem; font-weight: bold; font-family: inherit; cursor: pointer; }
+        button:disabled { opacity: .6; cursor: default; }
+        a { color: #4e6e5d; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>🐿️ One daily squirrel, please!</h1>
+        <p id="message" role="status">Press the button and Chester will add you to his list.</p>
+        <button id="confirm">Confirm my emails</button>
+        <p><a href="/">Back to the Hollow</a></p>
+    </main>
+    <script>
+        const button = document.getElementById('confirm'), message = document.getElementById('message');
+        const token = location.hash.slice(1);
+        history.replaceState(null, '', location.pathname);
+        if (!token) {
+            message.textContent = 'This link is incomplete. Open it from your email, or sign up again.';
+            button.hidden = true;
+        }
+        button.onclick = async () => {
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/confirm', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error);
+                message.textContent = "You're in! Your first squirrel arrives with the next morning's post.";
+                button.hidden = true;
+            } catch (e) {
+                message.textContent = e instanceof TypeError || e instanceof SyntaxError ? 'Something went wrong. Please try again later.' : e.message;
+                button.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>
