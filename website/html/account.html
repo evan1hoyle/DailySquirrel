@@ -34,6 +34,19 @@
             <p>New here? <button class="link" type="button" data-show="join">Make an account</button><br><button class="link" type="button" data-show="forgot">Forgot your password?</button></p>
         </section>
 
+        <section class="card" data-panel="code" hidden>
+            <h2>Check your email</h2>
+            <p>We sent a 6-digit code to your email address. It works for 10 minutes.</p>
+            <form id="code-form">
+                <label>Login code
+                    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10">
+                </label>
+                <button class="btn" type="submit">Log in</button>
+                <p class="message" role="status"></p>
+            </form>
+            <p><button class="link" type="button" data-show="login">Back</button></p>
+        </section>
+
         <section class="card" data-panel="join" hidden>
             <h2>Make an account</h2>
             <form id="join-form">

@@ -202,6 +202,7 @@ if (panels.length) {
     const resetToken = location.hash.startsWith('#reset=') ? location.hash.slice(7) : '';
     const invite = location.hash.match(/^#(invite|owner)=(.+)$/);
     if (resetToken || invite) history.replaceState(null, '', location.pathname);
+    let ticket = '';
     const show = (name) => panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
     document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => show(b.dataset.show)));
     const fromHash = () => (location.hash === '#join' ? 'join' : 'login');
@@ -216,7 +217,16 @@ if (panels.length) {
     if (!resetToken && !invite) whoami().then((user) => { if (user) { showUser(user); show('home'); } });
 
     onSubmit($('login-form'), async (data) => {
-        await api('login', data);
+        const result = await api('login', data);
+        if (!result.code) { location.href = '/#squeak'; return; }
+        ticket = result.ticket; // admins get a code by email after their password
+        $('code-form').reset();
+        $('code-form').querySelector('.message').textContent = '';
+        show('code');
+        $('code-form').code.focus();
+    });
+    onSubmit($('code-form'), async (data) => {
+        await api('login/code', { ...data, ticket });
         location.href = '/#squeak';
     });
     $('join-form').addEventListener('focusin', () => human.start());
