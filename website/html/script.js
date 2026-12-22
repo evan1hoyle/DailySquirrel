@@ -39,6 +39,8 @@ function onSubmit(form, send) {
 
 visit(location.pathname.replace(/index\.html$/, ''));
 
+$('print-btn')?.addEventListener('click', () => print());
+
 // ---- Theme ----
 const root = document.documentElement, moonButton = $('moon-btn');
 function showTheme() {
@@ -131,8 +133,9 @@ if (trash) {
 }
 
 // ---- Daily email ----
+$('signup-form')?.addEventListener('focusin', () => human.start());
 onSubmit($('signup-form'), async (data) => {
-    await api('subscribe', data);
+    await api('subscribe', { ...data, ...await human.proof() });
     $('signup-form').reset();
     return 'Almost there! Check your inbox for a link to confirm.';
 });
@@ -216,8 +219,9 @@ if (panels.length) {
         await api('login', data);
         location.href = '/#squeak';
     });
+    $('join-form').addEventListener('focusin', () => human.start());
     onSubmit($('join-form'), async (data) => {
-        await api('register', { ...data, daily: data.daily === 'on' });
+        await api('register', { ...data, ...await human.proof(), daily: data.daily === 'on' });
         $('join-form').reset();
         return 'Almost there! Check your inbox and use the link to confirm your account.';
     });

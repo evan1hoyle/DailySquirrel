@@ -246,6 +246,10 @@ def everyone():
             run('SELECT users.*, (SELECT count(*) FROM squeaks WHERE user = users.id) AS squeaks FROM users ORDER BY created DESC')]
 
 
+def waiting():
+    return one('SELECT count(*) AS n FROM users WHERE contact IS NULL AND created > ?', int(time.time()) - DAY)['n']
+
+
 def totals():
     return {'total': one('SELECT count(*) AS n FROM users')['n'],
             'recent': one('SELECT count(*) AS n FROM users WHERE created > ?', int(time.time()) - 30 * DAY)['n']}
