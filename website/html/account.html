@@ -79,10 +79,31 @@
             </form>
         </section>
 
+        <section class="card" data-panel="accept" hidden>
+            <h2>Make your account</h2>
+            <form id="accept-form">
+                <label>Username
+                    <input type="text" name="username" autocomplete="username" required autocapitalize="none" minlength="3" maxlength="20" pattern="[A-Za-z0-9_.\-]+" title="Letters, numbers, dots, dashes or underscores">
+                </label>
+                <label>Name (what Chester calls you)
+                    <input type="text" name="name" autocomplete="given-name" required maxlength="40">
+                </label>
+                <label id="accept-email" hidden>Email
+                    <input type="email" name="email" autocomplete="email" maxlength="254" disabled required>
+                </label>
+                <label>Password (at least 8 characters)
+                    <input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="200">
+                </label>
+                <button class="btn" type="submit">Make my account</button>
+                <p class="message" role="status"></p>
+            </form>
+            <p class="soft">Your email address is kept by our email service, Resend, and not on this website. Your squeaks and recent diary entries are sent to Google's Gemini, which writes Chester's replies.</p>
+        </section>
+
         <section class="card" data-panel="home" hidden>
             <h2>Hello, <span data-user="name"></span></h2>
             <p>You are logged in as <strong data-user="username"></strong>.</p>
-            <p class="row"><a class="btn red" href="/#squeak">Send a squeak</a> <button class="link" type="button" id="logout">Log out</button></p>
+            <p class="row"><a class="btn red" href="/#squeak">Send a squeak</a> <a class="btn" id="admin-link" href="/admin.html" hidden>Admin</a> <button class="link" type="button" id="logout">Log out</button></p>
             <details>
                 <summary>Delete my account</summary>
                 <p>This removes your account for good. If you also get the Daily Squirrel, stop it with the unsubscribe link in that email.</p>

@@ -211,6 +211,7 @@ onSubmit($('signup-form'), async (data) => {
 function showUser(user) {
     document.querySelectorAll('[data-for]').forEach((e) => { e.hidden = (e.dataset.for === 'member') !== Boolean(user); });
     if (!user) return;
+    if ($('admin-link')) $('admin-link').hidden = !user.admin;
     document.querySelectorAll('[data-user]').forEach((e) => { e.textContent = user[e.dataset.user]; });
     if ($('squeaks-left')) $('squeaks-left').textContent = user.squeaks_left === 1 ? '1 squeak left today' : `${user.squeaks_left} squeaks left today`;
 }
@@ -229,13 +230,20 @@ onSubmit($('squeak-form'), async (data) => {
 const panels = document.querySelectorAll('[data-panel]');
 if (panels.length) {
     const resetToken = location.hash.startsWith('#reset=') ? location.hash.slice(7) : '';
-    if (resetToken) history.replaceState(null, '', location.pathname);
+    const invite = location.hash.match(/^#(invite|owner)=(.+)$/);
+    if (resetToken || invite) history.replaceState(null, '', location.pathname);
     const show = (name) => panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
     document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => show(b.dataset.show)));
     const fromHash = () => (location.hash === '#join' ? 'join' : 'login');
-    show(resetToken ? 'reset' : fromHash());
+    show(resetToken ? 'reset' : invite ? 'accept' : fromHash());
+    if (invite?.[1] === 'owner') {
+        const form = $('accept-form');
+        form.username.value = 'evan1hoyle';
+        form.username.readOnly = true;
+        $('accept-email').hidden = form.email.disabled = false;
+    }
     addEventListener('hashchange', () => show(fromHash()));
-    if (!resetToken) api('me').then((result) => { if (result.user) { showUser(result.user); show('home'); } }, () => {});
+    if (!resetToken && !invite) api('me').then((result) => { if (result.user) { showUser(result.user); show('home'); } }, () => {});
 
     onSubmit($('login-form'), async (data) => {
         await api('login', data);
@@ -245,6 +253,10 @@ if (panels.length) {
         await api('register', { ...data, daily: data.daily === 'on' });
         $('join-form').reset();
         return 'Almost there! Check your inbox and use the link to confirm your account.';
+    });
+    onSubmit($('accept-form'), async (data) => {
+        await api('accept', { ...data, token: invite?.[2] });
+        location.href = invite[1] === 'owner' ? '/admin.html' : '/#squeak';
     });
     onSubmit($('forgot-form'), async (data) => {
         await api('forgot', data);
@@ -262,6 +274,78 @@ if (panels.length) {
     $('logout').addEventListener('click', async () => {
         await api('logout', {}).catch(() => {});
         location.href = '/';
+    });
+}
+
+// ---- Admin page ----
+if ($('admin')) {
+    const list = $('people');
+    const boxes = () => [...list.querySelectorAll('input:not(:disabled)')];
+    const picked = () => boxes().filter((b) => b.checked).map((b) => b.value);
+    const count = () => { $('picked').textContent = picked().length; };
+    list.addEventListener('change', count);
+    $('pick-all').addEventListener('change', (e) => { boxes().forEach((b) => { b.checked = e.target.checked; }); count(); });
+
+    function personRow(person, owner) {
+        const row = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input');
+        const text = document.createElement('span'), name = document.createElement('strong'), details = document.createElement('span');
+        box.type = 'checkbox';
+        box.value = person.username;
+        box.disabled = !person.confirmed;
+        name.textContent = person.username;
+        details.className = 'soft';
+        details.textContent = ` ${person.name}, joined ${new Date(person.joined * 1000).toLocaleDateString()}, ` +
+            (person.confirmed ? `squeaks: ${person.squeaks}` : 'not confirmed yet') + (person.role === 'user' ? '' : `, ${person.role}`);
+        text.append(name, details);
+        label.append(box, text);
+        row.append(label);
+        if (person.confirmed && (person.role === 'user' || (person.role === 'admin' && owner))) {
+            const button = document.createElement('button'), promote = person.role === 'user';
+            button.type = 'button';
+            button.className = 'link';
+            button.textContent = promote ? 'Make admin' : 'Remove admin';
+            button.addEventListener('click', async () => {
+                if (!confirm(promote ? `Make ${person.username} an admin? They will be able to see everyone, send emails and add admins.` : `Remove ${person.username} as an admin?`)) return;
+                button.disabled = true;
+                try {
+                    await api('admin/role', { username: person.username, admin: promote });
+                    $('people-message').textContent = promote ? `${person.username} is now an admin.` : `${person.username} is no longer an admin.`;
+                    await load();
+                } catch (error) {
+                    $('people-message').textContent = error.message;
+                    button.disabled = false;
+                }
+            });
+            row.append(button);
+        }
+        return row;
+    }
+    async function load() {
+        const { users, owner } = await api('admin/users');
+        list.replaceChildren(...users.map((u) => personRow(u, owner)));
+        $('people-count').textContent = `(${users.length})`;
+        $('pick-all').checked = false;
+        count();
+    }
+    load().then(() => {
+        $('admin-status').hidden = true;
+        document.querySelectorAll('[data-admin]').forEach((e) => { e.hidden = false; });
+    }, (error) => { $('admin-status').textContent = error.message; });
+
+    onSubmit($('admin-signup-form'), async (data) => {
+        const { done, problems } = await api('admin/signup', { emails: data.emails, account: data.account === 'on', daily: data.daily === 'on' });
+        $('admin-signup-form').reset();
+        const what = [data.daily && 'added to the Daily Squirrel', data.account && 'invited'].filter(Boolean).join(' and ');
+        return [`${done} ${done === 1 ? 'person' : 'people'} ${what}.`, ...problems].join('\n');
+    });
+    onSubmit($('admin-email-form'), async (data) => {
+        const daily = data.to === 'daily', people = picked();
+        if (!daily && !people.length) throw new Error('Choose at least one person in the list above.');
+        if (!confirm(daily ? 'Send this to everyone on the Daily Squirrel list?' : `Send this to ${people.length} ${people.length === 1 ? 'person' : 'people'}?`)) return 'Not sent.';
+        const result = await api('admin/email', { to: daily ? 'daily' : people, subject: data.subject, message: data.message });
+        if (result.failed.length) return `Sent to ${result.sent}. It did not reach: ${result.failed.join(', ')}.`;
+        $('admin-email-form').reset();
+        return daily ? 'On its way to the Daily Squirrel list.' : `Sent to ${result.sent}.`;
     });
 }
 

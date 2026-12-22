@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin</title>
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/resume.html">Resume</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
+    <header>
+        <h1>Admin</h1>
+        <p><em>Headquarters of the Tundra</em></p>
+    </header>
+
+    <main class="main-content" id="admin">
+        <p class="card" id="admin-status" role="status">One moment...</p>
+
+        <section class="card" data-admin hidden>
+            <h2>Sign someone up</h2>
+            <form id="admin-signup-form">
+                <label>Email addresses (one or more, up to 25)
+                    <textarea name="emails" autocomplete="off" required style="min-height: 70px"></textarea>
+                </label>
+                <label class="check"><input type="checkbox" name="daily" checked> Add them to the Daily Squirrel now, with no confirmation email</label>
+                <label class="check"><input type="checkbox" name="account"> Email them an invitation to make an account</label>
+                <button class="btn" type="submit">Sign them up</button>
+                <p class="message" role="status" style="white-space: pre-line"></p>
+            </form>
+            <p class="soft">Only add people who have told you they want it. Every email has an unsubscribe link.</p>
+        </section>
+
+        <section class="card" data-admin hidden>
+            <h2>People <span class="soft" id="people-count"></span></h2>
+            <p><label class="check"><input type="checkbox" id="pick-all"> Choose everyone</label></p>
+            <ul class="people" id="people"></ul>
+            <p class="message" id="people-message" role="status"></p>
+        </section>
+
+        <section class="card" data-admin hidden>
+            <h2>Send an email</h2>
+            <form id="admin-email-form">
+                <label class="check"><input type="radio" name="to" value="people" checked> <span>To the people chosen above (<span id="picked">0</span>)</span></label>
+                <label class="check"><input type="radio" name="to" value="daily"> To everyone who gets the Daily Squirrel</label>
+                <label>Subject
+                    <input type="text" name="subject" maxlength="120" required>
+                </label>
+                <label>Message
+                    <textarea name="message" maxlength="5000" required></textarea>
+                </label>
+                <button class="btn red" type="submit">Send email</button>
+                <p class="message" role="status"></p>
+            </form>
+            <p class="soft">Sent from Chester's address. Up to 25 emails a day can go to account holders; the Daily Squirrel list has no daily limit.</p>
+        </section>
+    </main>
+    <footer>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!</p>
+    </footer>
+</body>
+</html>
