@@ -3,3 +3,7 @@ squirrel_log.txt
 sent_squirrels.txt
 __pycache__*
 *.log
+# Kept on the server only
+lore.txt
+website/html/blog_archive.json
+website/html/blog_archive.json.tmp
