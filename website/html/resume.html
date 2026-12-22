@@ -3,26 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chester's Professional Acorn-plishments</title>
+    <title>Chester's resume</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
     <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
 </head>
-<body id="main-body">
-    <div id="sky-icon">☀️</div>
-
+<body>
+    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/resume.html" aria-current=page>Resume</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
     <header>
-        <nav class="forest-nav">
-            <div class="nav-links">
-                <a href="index.html" class="nav-item">🏡 The Hollow</a>
-                <a href="archives.html" class="nav-item">📜 Daily Blog</a>
-                <a href="resume.html" class="nav-item">💼 Resume</a>
-            </div>
-        </nav>
-        <br>
-        <button id="moon-btn" class="btn-moonlight" onclick="toggleMoonlight()">🌙 Switch to Moonlight</button>
-        <br>
-        <span class="wand-sparkle">✦ CURRICULUM VITAE ✦</span>
         <h1>Chester Acornson</h1>
-        <p><em>Specialist in High-Altitude Logistics & Urban Foraging</em></p>
+        <p><em>Specialist in High-Altitude Logistics &amp; Urban Foraging</em></p>
     </header>
 
     <main class="main-content">
@@ -35,35 +26,31 @@
 
         <section class="card">
             <h2>Field Experience</h2>
-            
-            <div class="job-entry">
+
+            <div>
                 <h3>Lead Structural Auditor | The Miller's Attic</h3>
-                <p class="date-range">Winter 2025 - Present</p>
-                <ul class="resume-list">
+                <p class="post-date">Winter 2025 - Present</p>
+                <ul>
                     <li>Conducted comprehensive thermal integrity tests on pink fiberglass insulation.</li>
                     <li>Executed midnight acoustic resonance testing (scratching) to ensure homeowners were alert.</li>
                     <li>Optimized storage capacity by identifying 14 new "nooks" behind the Christmas ornaments.</li>
                 </ul>
             </div>
 
-            <hr class="forest-divider">
-
-            <div class="job-entry">
+            <div>
                 <h3>Senior Tactical Disruptor | Camp Piney Lake</h3>
-                <p class="date-range">Summer 2024</p>
-                <ul class="resume-list">
+                <p class="post-date">Summer 2024</p>
+                <ul>
                     <li>Coordinated high-stakes "Table-to-Tree" snack redistribution programs during lunch hours.</li>
                     <li>Achieved 100% success rate in inducing "Counselor Panic" via sudden backpack infiltration.</li>
                     <li>Specialized in camouflage techniques involving Unattended Coolers.</li>
                 </ul>
             </div>
 
-            <hr class="forest-divider">
-
-            <div class="job-entry">
+            <div>
                 <h3>Head of Mechanical Deconstruction | Bird Feeder Division</h3>
-                <p class="date-range">2023 - 2024</p>
-                <ul class="resume-list">
+                <p class="post-date">2023 - 2024</p>
+                <ul>
                     <li>Analyzed and bypassed 5 different "Brome Squirrel Solution" mechanisms using gravity-based physics.</li>
                     <li>Managed the systematic removal of plastic baffles and metal perches for improved seed access.</li>
                     <li>Published internal findings on the "Swing-and-Launch" method for spring-loaded feeders.</li>
@@ -72,21 +59,19 @@
         </section>
 
         <section class="card">
-            <h3>Technical Certifications</h3>
-            <div class="badge-container">
-                <span class="stat-badge">Certified Power-Line Tightrope Walker</span>
-                <span class="stat-badge">Advanced Bark-to-Text Translation</span>
-                <span class="stat-badge">Rapid Cheek-Pouch Expansion (Level III)</span>
+            <h2>Technical Certifications</h2>
+            <div class="badges">
+                <span class="badge">Certified Power-Line Tightrope Walker</span>
+                <span class="badge">Advanced Bark-to-Text Translation</span>
+                <span class="badge">Rapid Cheek-Pouch Expansion (Level III)</span>
             </div>
         </section>
 
-        <button class="btn-squeak" onclick="window.print()">PRINT FOR THE OWL BOARD</button>
+        <button class="btn" type="button" onclick="window.print()">Print for the Owl Board</button>
     </main>
 
     <footer>
-        <p>© 2026 Whispering Woods Career Center. <br> "Dress for the branch you want, not the branch you have."</p>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!</p>
     </footer>
-
-    <script src="script.js"></script>
 </body>
 </html>

@@ -1,0 +1,262 @@
+"""Accounts and squeaks (letters to Chester).
+
+The database holds a username, first name, scrambled password and Resend contact ID. Email addresses
+stay in Resend and are looked up only when an email has to be sent. A squeak's text is erased once
+Chester has answered it.
+"""
+import hashlib
+import hmac
+import html
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import threading
+import time
+from pathlib import Path
+
+import chester
+import resend_api as resend
+
+DAY = 86400
+SESSION_DAYS = 30
+SQUEAKS_PER_DAY, ALL_SQUEAKS_PER_DAY, SQUEAK_LENGTH = 3, 30, 600
+USERNAME = re.compile(r'[a-z0-9_.-]{3,20}')
+STATE = os.environ.get('STATE_DIRECTORY', '')
+READY = bool(STATE)
+
+SCHEMA = '''
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pw TEXT NOT NULL,
+  contact TEXT UNIQUE, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS squeaks (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, message TEXT NOT NULL,
+  created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL DEFAULT 0);
+'''
+
+
+class Refused(Exception):
+    """A message to show the visitor."""
+
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+def db():
+    connection = sqlite3.connect(Path(STATE) / 'chester.db', timeout=10, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    connection.execute('PRAGMA foreign_keys = ON')
+    connection.execute('PRAGMA secure_delete = ON')  # erased text is really gone
+    return connection
+
+
+def run(sql, *values):
+    connection = db()
+    try:
+        return connection.execute(sql, values).fetchall()
+    finally:
+        connection.close()
+
+
+def one(sql, *values):
+    rows = run(sql, *values)
+    return rows[0] if rows else None
+
+
+# ---- passwords ----
+_hashing = threading.BoundedSemaphore(2)  # each hash needs 32 MB
+
+
+def scramble(password, salt):
+    with _hashing:
+        return hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=3, maxmem=64 * 1024 * 1024, dklen=32)
+
+
+def hash_password(password):
+    salt = secrets.token_bytes(16)
+    return f'{salt.hex()}:{scramble(password, salt).hex()}'
+
+
+_DUMMY = f'{"00" * 16}:{"00" * 32}'
+
+
+def password_ok(password, stored):
+    salt, digest = stored.split(':')
+    return len(password) <= 200 and hmac.compare_digest(scramble(password, bytes.fromhex(salt)), bytes.fromhex(digest))
+
+
+def check_password(password):
+    if not 8 <= len(password) <= 200:
+        raise Refused('Passwords need at least 8 characters.')
+
+
+# ---- accounts ----
+def register(username, name, password):
+    """Create an account that cannot log in until its email is confirmed. Returns its ID."""
+    username, name = username.strip().lower(), ' '.join(name.split())
+    if not USERNAME.fullmatch(username):
+        raise Refused('Usernames are 3 to 20 characters: letters, numbers, dots, dashes or underscores.')
+    if not name or len(name) > 40 or not all(c.isalpha() or c in " .'’-" for c in name):
+        raise Refused('Please enter your name, using letters only.')
+    check_password(password)
+    run('DELETE FROM users WHERE contact IS NULL AND created < ?', int(time.time()) - DAY)  # never confirmed
+    if one('SELECT 1 FROM users WHERE username = ?', username):
+        raise Refused('That username is taken.', 409)
+    user = secrets.token_hex(8)
+    try:
+        run('INSERT INTO users (id, username, name, pw, created) VALUES (?, ?, ?, ?, ?)', user, username, name, hash_password(password), int(time.time()))
+    except sqlite3.IntegrityError:
+        raise Refused('That username is taken.', 409) from None
+    return user
+
+
+def activate(user, email, subscribe):
+    """Called when the link in the confirmation email is used."""
+    row = one('SELECT contact FROM users WHERE id = ?', user)
+    if not row:
+        raise Refused('This link has expired. Please sign up again.')
+    if row['contact']:
+        return
+    contact = resend.find_contact(email)
+    if contact and one('SELECT 1 FROM users WHERE contact = ?', contact):
+        raise Refused('There is already an account with this email. Try logging in, or reset the password.', 409)
+    if not contact:
+        # Not on any list, and marked unsubscribed, so newsletters never go to people who only wanted an account.
+        contact = resend.call('POST', '/contacts', {'email': email, 'unsubscribed': True}).get('id')
+    if not contact:
+        raise RuntimeError('contact was not saved')
+    try:
+        run('UPDATE users SET contact = ? WHERE id = ?', contact, user)
+    except sqlite3.IntegrityError:
+        raise Refused('There is already an account with this email.', 409) from None
+    if subscribe:
+        resend.call('PATCH', f'/contacts/{contact}', {'unsubscribed': False})
+        resend.call('POST', f'/contacts/{contact}/segments/{resend.SEGMENT_ID}')
+
+
+def _token_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def log_in(username, password):
+    row = one('SELECT * FROM users WHERE username = ?', username.strip().lower())
+    good = password_ok(password, row['pw'] if row else _DUMMY)  # same work either way
+    if not row or not good:
+        raise Refused('Wrong username or password.', 401)
+    if not row['contact']:
+        raise Refused('Please use the link in your confirmation email first.', 403)
+    return start_session(row['id'])
+
+
+def start_session(user):
+    token, now = secrets.token_urlsafe(32), int(time.time())
+    run('DELETE FROM sessions WHERE expires < ?', now)
+    run('INSERT INTO sessions VALUES (?, ?, ?)', _token_hash(token), user, now + SESSION_DAYS * DAY)
+    return token
+
+
+def log_out(token):
+    run('DELETE FROM sessions WHERE token = ?', _token_hash(token))
+
+
+def current(token):
+    return token and one('SELECT users.* FROM sessions JOIN users ON users.id = sessions.user WHERE token = ? AND expires > ?',
+                         _token_hash(token), int(time.time()))
+
+
+def public(user):
+    sent = one('SELECT count(*) AS n FROM squeaks WHERE user = ? AND created > ?', user['id'], int(time.time()) - DAY)['n']
+    return {'username': user['username'], 'name': user['name'], 'squeaks_left': max(0, SQUEAKS_PER_DAY - sent)}
+
+
+def address(user):
+    return resend.call('GET', f'/contacts/{user["contact"]}')['email']
+
+
+def fingerprint(user):
+    """Changes with the password, so a reset link works only once."""
+    return hashlib.sha256(user['pw'].encode()).hexdigest()[:16]
+
+
+def reset_password(user_id, mark, password):
+    user = one('SELECT * FROM users WHERE id = ?', user_id)
+    if not user or not hmac.compare_digest(mark, fingerprint(user)):
+        raise Refused('This link has already been used or has expired.')
+    check_password(password)
+    run('UPDATE users SET pw = ? WHERE id = ?', hash_password(password), user_id)
+    run('DELETE FROM sessions WHERE user = ?', user_id)
+
+
+def delete(user, password):
+    if not password_ok(password, user['pw']):
+        raise Refused('That password is not right.', 403)
+    lists = resend.call('GET', f'/contacts/{user["contact"]}/segments').get('data', [])
+    if not lists:  # keep the contact if they still get the daily email
+        resend.call('DELETE', f'/contacts/{user["contact"]}')
+    run('DELETE FROM users WHERE id = ?', user['id'])
+
+
+# ---- squeaks ----
+_new_squeak = threading.Event()
+
+
+def squeak(user, message):
+    message = message.strip()
+    if not 2 <= len(message) <= SQUEAK_LENGTH:
+        raise Refused(f'Squeaks can be up to {SQUEAK_LENGTH} characters.')
+    since = int(time.time()) - DAY
+    if public(user)['squeaks_left'] < 1:
+        raise Refused(f'Chester answers {SQUEAKS_PER_DAY} squeaks a day from each friend. Try again tomorrow.', 429)
+    if one('SELECT count(*) AS n FROM squeaks WHERE created > ?', since)['n'] >= ALL_SQUEAKS_PER_DAY:
+        raise Refused("Chester's paw is cramped from writing. Please try again tomorrow.", 429)
+    run('INSERT INTO squeaks (id, user, message, created) VALUES (?, ?, ?, ?)', secrets.token_hex(8), user['id'], message, int(time.time()))
+    _new_squeak.set()
+
+
+def answer(row):
+    user = one('SELECT * FROM users WHERE id = ?', row['user'])
+    letter = chester.reply_to(user['name'], row['message'])
+    esc = lambda text: html.escape(text).replace('\n', '<br>')
+    footer = f'Chester is a character written by AI. To write again, visit {resend.SITE_URL}/#squeak (replies to this email are not read).'
+    try:
+        resend.call('POST', '/emails', {
+            'from': resend.MAIL_FROM, 'to': [address(user)], 'subject': ' '.join(letter['subject'].split())[:120],
+            'text': f'{letter["reply"]}\n\n- Chester Acornson\n\nYou wrote:\n{row["message"]}\n\n{footer}',
+            'html': f'''<div style="font-family:Georgia,serif;color:#3d2b1f;max-width:520px;line-height:1.6">
+<p>{esc(letter["reply"])}</p><p><em>Chester Acornson</em> 🐿️</p>
+<blockquote style="margin:24px 0;padding-left:12px;border-left:3px solid #d2b48c;color:#777;font-size:.9em">You wrote:<br>{esc(row["message"])}</blockquote>
+<p style="font-size:.75em;color:#888">Chester is a character written by AI. <a href="{resend.SITE_URL}/#squeak" style="color:#888">Write to him again</a> on the site; replies to this email are not read.</p></div>'''},
+                    headers={'Idempotency-Key': f'squeak-{row["id"]}'})
+    except resend.ResendError as e:
+        if e.status != 409:  # 409: an earlier try with this key already went out
+            raise
+
+
+def work():
+    """Answer waiting squeaks one at a time, retrying later if Gemini or Resend is down."""
+    while True:
+        _new_squeak.clear()
+        row = one("SELECT * FROM squeaks WHERE status = 'waiting' AND next_try <= ? ORDER BY created LIMIT 1", int(time.time()))
+        if not row:
+            _new_squeak.wait(30)
+            continue
+        try:
+            answer(row)
+            run("UPDATE squeaks SET status = 'answered', message = '' WHERE id = ?", row['id'])
+        except Exception as e:
+            print(f'squeak: {e if isinstance(e, (chester.GeminiError, resend.ResendError)) else type(e).__name__}', file=sys.stderr, flush=True)
+            tries = row['tries'] + 1
+            if tries >= 6:
+                run("UPDATE squeaks SET status = 'failed', message = '', tries = ? WHERE id = ?", tries, row['id'])
+            else:
+                run('UPDATE squeaks SET tries = ?, next_try = ? WHERE id = ?', tries, int(time.time()) + 60 * 4 ** (tries - 1), row['id'])
+
+
+def start():
+    connection = db()
+    connection.execute('PRAGMA journal_mode = WAL')
+    connection.executescript(SCHEMA)
+    connection.close()
+    threading.Thread(target=work, daemon=True).start()

@@ -35,12 +35,12 @@ def _open(request):
             time.sleep(wait)
 
 
-def call(method, path, body=None):
+def call(method, path, body=None, headers=None):
     request = urllib.request.Request(
         API_URL + path, method=method,
         data=None if body is None else json.dumps(body).encode(),
         headers={'Authorization': f'Bearer {API_KEY}', 'Content-Type': 'application/json',
-                 'User-Agent': CLIENT_NAME})
+                 'User-Agent': CLIENT_NAME, **(headers or {})})
     try:
         with _open(request) as response:
             return json.loads(response.read() or b'{}')

@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Squirrel sign-up API
+Description=Chester Acornson site API
 After=network-online.target
 Wants=network-online.target
 
@@ -7,11 +7,15 @@ Wants=network-online.target
 WorkingDirectory=/var/www/chesteracornson
 ExecStart=/usr/bin/python3 -B signup_server.py
 EnvironmentFile=/etc/dailysquirrel.env
+# The same Gemini key the daily blog uses
+EnvironmentFile=-/home/deploy/.config/chester-blog.env
 Environment=PORT=4100
 DynamicUser=yes
+StateDirectory=chester
+StateDirectoryMode=0700
 Restart=on-failure
 RestartSec=5
-MemoryMax=128M
+MemoryMax=256M
 TasksMax=64
 ProtectHome=yes
 PrivateDevices=yes

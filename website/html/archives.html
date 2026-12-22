@@ -2,33 +2,25 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>The Hollow Archives</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chester's diary</title>
+    <meta name="description" content="Every entry in the diary of Chester Acornson.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
     <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
 </head>
 <body>
-    <body id="main-body"></body>
-    <div id="sky-icon">☀️</div>
+    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html" aria-current=page>Diary</a><a href="/resume.html">Resume</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
     <header>
-        <nav class="forest-nav">
-            <div class="nav-links">
-                <a href="index.html" class="nav-item">🏡 The Hollow</a>
-                <a href="archives.html" class="nav-item">📜 Daily Blog</a>
-                <a href="resume.html" class="nav-item">💼 Resume</a>
-            </div>
-        </nav>
-        <br>
-        <button id="moon-btn" class="btn-moonlight" onclick="toggleMoonlight()">🌙 Switch to Moonlight</button>
-        <br>
-        <span class="wand-sparkle">✦ TALES FROM THE HOLLOW ✦</span>
-        <h1>Chester Acornson</h1>
-        <p><em>Archivist of the Whispering Woods</em></p>
+        <h1>The Diary</h1>
+        <p><em>Every entry, newest first</em></p>
     </header>
 
-    <div class="archive-grid" id="archive-list">
-        <p>Unearthing the buried scrolls...</p>
-    </div>
+    <main class="main-content" id="all-posts"><p>Unearthing the buried scrolls...</p></main>
 
-    <script src="script.js"></script>
-
+    <footer>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!</p>
+    </footer>
 </body>
 </html>

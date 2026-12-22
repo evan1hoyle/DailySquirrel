@@ -1,7 +1,7 @@
-"""Newsletter sign-up API for chesteracornson.com. Caddy forwards /api/* here.
+"""Newsletter, account and squeak API for chesteracornson.com. Caddy forwards /api/* here.
 
-Addresses are never written to disk or logged. The confirmation link carries the address in a
-signed token, and only a confirmed address is saved, in Resend.
+Addresses are never written to disk or logged. Links in emails carry what they need in a signed
+token, and only a confirmed address is saved, in Resend. Accounts are in accounts.py.
 """
 import base64
 import hashlib
@@ -13,16 +13,20 @@ import re
 import sys
 import threading
 import time
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import accounts
 import resend_api as resend
+from accounts import Refused
 
 PORT = int(os.environ.get('PORT', '4100'))
 SECRET = os.environ.get('SIGNUP_SECRET', '').encode()
 LINK_HOURS = 24
 HOUR, DAY = 3600, 86400
-# Resend's free plan allows 100 single emails a day; stay below it.
-MAX_CONFIRMATIONS_PER_DAY = 80
+# Resend's free plan allows 100 single emails a day. Chester's replies use up to 30 of them.
+MAX_LINKS_PER_DAY = 60
+COOKIE = 'chester'
 EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 _hits, _lock = {}, threading.Lock()
@@ -42,39 +46,54 @@ def allow(key, limit, seconds):
         return True
 
 
-def sign(data):
-    return base64.urlsafe_b64encode(hmac.digest(SECRET, b'confirm:' + data, hashlib.sha256)).decode().rstrip('=')
+def sign(kind, data):
+    return base64.urlsafe_b64encode(hmac.digest(SECRET, kind.encode() + b':' + data, hashlib.sha256)).decode().rstrip('=')
 
 
-def make_token(email):
-    data = base64.urlsafe_b64encode(f'{int(time.time()) + LINK_HOURS * HOUR}|{email}'.encode()).rstrip(b'=')
-    return f'{data.decode()}.{sign(data)}'
+def make_token(kind, value):
+    data = base64.urlsafe_b64encode(f'{int(time.time()) + LINK_HOURS * HOUR}|{value}'.encode()).rstrip(b'=')
+    return f'{data.decode()}.{sign(kind, data)}'
 
 
-def read_token(token):
-    """The address in a valid, unexpired token, otherwise None."""
+def read_token(kind, token):
+    """The value in a valid, unexpired token of this kind, otherwise None."""
     try:
         data, signature = token.encode('ascii').split(b'.')
-        if not hmac.compare_digest(signature, sign(data).encode()):
+        if not hmac.compare_digest(signature, sign(kind, data).encode()):
             return None
-        expires, email = base64.urlsafe_b64decode(data + b'=' * (-len(data) % 4)).decode().split('|', 1)
-        return email if int(expires) > time.time() else None
+        expires, value = base64.urlsafe_b64decode(data + b'=' * (-len(data) % 4)).decode().split('|', 1)
+        return value if int(expires) > time.time() else None
     except ValueError:
         return None
 
 
-def send_confirmation(email):
+def send_link(to, page, token, subject, heading, words, button):
     # The token sits after the # so browsers never send it to the web server or its logs.
-    link = f'{resend.SITE_URL}/confirm.html#{make_token(email)}'
+    link = f'{resend.SITE_URL}/{page}#{token}'
+    end = f'The link works for {LINK_HOURS} hours. If you did not ask for this, ignore this email.'
     resend.call('POST', '/emails', {
-        'from': resend.MAIL_FROM, 'to': [email], 'subject': 'Confirm your Daily Squirrel 🐿️',
-        'text': f'Chester needs to know it was you!\n\nConfirm your Daily Squirrel emails:\n{link}\n\n'
-                f'The link works for {LINK_HOURS} hours. If you did not ask for this, ignore this email.',
+        'from': resend.MAIL_FROM, 'to': [to], 'subject': subject,
+        'text': f'{heading}\n\n{words}\n{link}\n\n{end}',
         'html': f'''<div style="font-family:Arial,sans-serif;color:#333;max-width:500px">
-<h2 style="color:#8B4513">🐿️ One quick squeak...</h2>
-<p>Someone (hopefully you) asked Chester for a daily squirrel photo and fact.</p>
-<p><a href="{html.escape(link)}" style="display:inline-block;padding:12px 22px;background:#8B4513;color:#fff;text-decoration:none;border-radius:5px;font-weight:bold">Yes, send me squirrels</a></p>
-<p style="font-size:.85em;color:#777">The link works for {LINK_HOURS} hours. If you did not ask for this, ignore this email.</p></div>'''})
+<h2 style="color:#8B4513">🐿️ {html.escape(heading)}</h2><p>{html.escape(words)}</p>
+<p><a href="{html.escape(link)}" style="display:inline-block;padding:12px 22px;background:#8B4513;color:#fff;text-decoration:none;border-radius:5px;font-weight:bold">{html.escape(button)}</a></p>
+<p style="font-size:.85em;color:#777">{end}</p></div>'''})
+
+
+def link_allowed(who):
+    """Whether this person may be sent another link today. False means: say nothing and send nothing."""
+    if not allow('to:' + who, 3, DAY):
+        return False
+    if not allow('all', MAX_LINKS_PER_DAY, DAY):
+        raise Refused('The mail squirrels are worn out today. Please try again tomorrow.', 503)
+    return True
+
+
+def clean_email(body):
+    email = str(body.get('email', '')).strip().lower()
+    if len(email) > 254 or not EMAIL.fullmatch(email):
+        raise Refused('That email address does not look right.')
+    return email
 
 
 def subscribe(email):
@@ -101,18 +120,45 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # no request logging
 
-    def reply(self, status, **body):
+    def reply(self, status, session=None, **body):
         data = json.dumps(body).encode()
         self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Length', str(len(data)))
+        if session is not None:
+            age = accounts.SESSION_DAYS * DAY if session else 0
+            self.send_header('Set-Cookie', f'{COOKIE}={session}; Path=/; Max-Age={age}; HttpOnly; Secure; SameSite=Strict')
         self.end_headers()
         self.wfile.write(data)
 
+    def ip(self):
+        # Caddy sets this header itself, so the last entry is the real visitor.
+        return self.headers.get('X-Forwarded-For', self.client_address[0]).split(',')[-1].strip()
+
+    def limit(self, what, times):
+        if not allow(f'{what}:{self.ip()}', times, HOUR):
+            raise Refused('Too many tries. Please wait an hour.', 429)
+
+    def session(self):
+        try:
+            found = SimpleCookie(self.headers.get('Cookie', '')).get(COOKIE)
+        except CookieError:
+            found = None
+        return found.value if found else ''
+
+    def user(self):
+        user = accounts.current(self.session())
+        if not user:
+            raise Refused('Please log in first.', 401)
+        return user
+
     def do_GET(self):
         if self.path == '/api/health':
-            return self.reply(200, ok=True)
+            return self.reply(200, ok=True, accounts=accounts.READY)
+        if self.path == '/api/me':
+            user = accounts.READY and accounts.current(self.session())
+            return self.reply(200, user=accounts.public(user) if user else None)
         self.reply(404, error='Not found.')
 
     def do_POST(self):
@@ -120,8 +166,8 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', ''))
         except ValueError:
             length = -1
-        # Requiring JSON stops other websites from submitting this form from a visitor's browser.
-        if not 0 <= length <= 4096 or self.headers.get_content_type() != 'application/json':
+        # Requiring JSON stops other websites from submitting these forms from a visitor's browser.
+        if not 0 <= length <= 8192 or self.headers.get_content_type() != 'application/json':
             return self.reply(400, error='Bad request.')
         try:
             body = json.loads(self.rfile.read(length))
@@ -129,43 +175,94 @@ class Handler(BaseHTTPRequestHandler):
             body = None
         if not isinstance(body, dict):
             return self.reply(400, error='Bad request.')
-        route = {'/api/subscribe': self.subscribe, '/api/confirm': self.confirm}.get(self.path)
-        if not route:
+        name = self.path.removeprefix('/api/')
+        if name not in ('subscribe', 'confirm', 'register', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak'):
             return self.reply(404, error='Not found.')
         try:
-            route(body)
+            if name not in ('subscribe', 'confirm') and not accounts.READY:
+                raise Refused('Accounts are not open yet. Please try again soon.', 503)
+            self.reply(200, **{'ok': True, **(getattr(self, 'post_' + name)(body) or {})})
+        except Refused as e:
+            self.reply(e.status, error=str(e))
         except Exception as e:
             reason = e if isinstance(e, resend.ResendError) else type(e).__name__
             print(f'{self.path}: {reason}', file=sys.stderr, flush=True)
             self.reply(502, error='Chester dropped his acorns. Please try again later.')
 
-    def ip(self):
-        # Caddy sets this header itself, so the last entry is the real visitor.
-        return self.headers.get('X-Forwarded-For', self.client_address[0]).split(',')[-1].strip()
-
-    def subscribe(self, body):
-        email = str(body.get('email', '')).strip().lower()
-        if len(email) > 254 or not EMAIL.fullmatch(email):
-            return self.reply(400, error='That email address does not look right.')
+    def post_subscribe(self, body):
+        email = clean_email(body)
         if body.get('nickname'):  # hidden field that only bots fill in
-            return self.reply(200, ok=True)
-        if not allow('ip:' + self.ip(), 5, HOUR):
-            return self.reply(429, error='Too many tries. Please wait an hour.')
+            return
+        self.limit('ip', 5)
         # Same answer either way, so the form does not reveal anything about an address.
-        if allow('to:' + email, 2, DAY):
-            if not allow('all', MAX_CONFIRMATIONS_PER_DAY, DAY):
-                return self.reply(503, error='The mail squirrels are worn out today. Please try again tomorrow.')
-            send_confirmation(email)
-        self.reply(200, ok=True)
+        if link_allowed(email):
+            send_link(email, 'confirm.html', make_token('confirm', email), 'Confirm your Daily Squirrel 🐿️',
+                      'One quick squeak...', 'Someone (hopefully you) asked Chester for a daily squirrel photo and fact.', 'Yes, send me squirrels')
 
-    def confirm(self, body):
-        if not allow('confirm:' + self.ip(), 20, HOUR):
-            return self.reply(429, error='Too many tries. Please wait an hour.')
-        email = read_token(str(body.get('token', '')))
-        if not email:
-            return self.reply(400, error='This link has expired or is incomplete. Please sign up again.')
-        subscribe(email)
-        self.reply(200, ok=True)
+    def post_confirm(self, body):
+        self.limit('confirm', 20)
+        token = str(body.get('token', ''))
+        email = read_token('confirm', token)
+        if email:
+            subscribe(email)
+            return
+        value = accounts.READY and read_token('account', token)
+        if not value:
+            raise Refused('This link has expired or is incomplete. Please sign up again.')
+        user, daily, email = value.split('|', 2)
+        accounts.activate(user, email, daily == '1')
+        return {'account': True}
+
+    def post_register(self, body):
+        email = clean_email(body)
+        if body.get('nickname'):
+            return
+        self.limit('register', 5)
+        user = accounts.register(str(body.get('username', '')), str(body.get('name', '')), str(body.get('password', '')))
+        try:
+            if link_allowed(email):
+                send_link(email, 'confirm.html', make_token('account', f'{user}|{int(body.get("daily") is True)}|{email}'),
+                          'Welcome to the Hollow: confirm your account 🐿️', 'Chester needs to know it was you',
+                          'Confirm your email to finish making your account.', 'Confirm my account')
+        except Exception:
+            accounts.run('DELETE FROM users WHERE id = ?', user)  # so the username can be used again
+            raise
+
+    def post_login(self, body):
+        username = str(body.get('username', ''))
+        self.limit('login', 20)
+        if not allow('login-user:' + username.strip().lower(), 10, HOUR):
+            raise Refused('Too many tries. Please wait an hour.', 429)
+        return {'session': accounts.log_in(username, str(body.get('password', '')))}
+
+    def post_logout(self, body):
+        accounts.log_out(self.session())
+        return {'session': ''}
+
+    def post_forgot(self, body):
+        self.limit('forgot', 5)
+        user = accounts.one('SELECT * FROM users WHERE username = ? AND contact IS NOT NULL', str(body.get('username', '')).strip().lower())
+        if user and link_allowed('reset:' + user['id']):
+            send_link(accounts.address(user), 'account.html', 'reset=' + make_token('reset', f'{user["id"]}|{accounts.fingerprint(user)}'),
+                      'Reset your password 🐿️', 'Forgot where you buried it?', 'Choose a new password for your account.', 'Reset my password')
+
+    def post_reset(self, body):
+        self.limit('reset', 10)
+        value = read_token('reset', str(body.get('token', '')))
+        if not value:
+            raise Refused('This link has expired or is incomplete. Please ask for a new one.')
+        accounts.reset_password(*value.split('|'), str(body.get('password', '')))
+
+    def post_delete(self, body):
+        user = self.user()
+        self.limit('delete', 10)
+        accounts.delete(user, str(body.get('password', '')))
+        return {'session': ''}
+
+    def post_squeak(self, body):
+        user = self.user()
+        accounts.squeak(user, str(body.get('message', '')))
+        return {'user': accounts.public(user)}
 
 
 if __name__ == '__main__':
@@ -173,4 +270,6 @@ if __name__ == '__main__':
                               ('SIGNUP_SECRET', len(SECRET) >= 32)) if not v]
     if missing:
         sys.exit('Missing or too short: ' + ', '.join(missing))
+    if accounts.READY:
+        accounts.start()
     ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()

@@ -1,401 +1,180 @@
-
 :root {
-    --forest-green: #4e6e5d;
-    --berry-red: #b33939;
-    --acorn-tan: #d2b48c;
-    --magic-gold: #ffd700;
-    --bg-color: #fdfae6;
-    --card-bg: #ffffff;
-    --text-color: #3d2b1f;
-    --polaroid-bg: #ffffff;
+    --green: #4e6e5d;
+    --red: #b33939;
+    --tan: #d2b48c;
+    --gold: #ffd700;
+    --bg: #fdfae6;
+    --dots: #e0dcc0;
+    --card: #ffffff;
+    --text: #3d2b1f;
+    --soft: #75614f;
+    --on-green: #fdfae6;
+    color-scheme: light;
 }
 
-body.moonlight {
-    --forest-green: #ffffff;   /* Pure white headers */
-    --berry-red: #ff7675;
-    --bg-color: #1a252f;       /* Deep midnight blue */
-    --card-bg: rgba(44, 62, 80, 0.9); /* Translucent dark slate */
-    --text-color: #ffffff;     /* Pure white text */
-    --acorn-tan: #57606f;
-    --polaroid-bg: #2c3e50;
+:root.moonlight {
+    --green: #a9cdb9;
+    --red: #ff8a83;
+    --tan: #57606f;
+    --bg: #1a252f;
+    --dots: #2b3947;
+    --card: #2b3b4b;
+    --text: #f4f1e6;
+    --soft: #b9c2cb;
+    --on-green: #1a252f;
+    color-scheme: dark;
 }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 
 body {
-    background-color: var(--bg-color);
-    background-image: radial-gradient(#e0dcc0 1px, transparent 1px);
-    background-size: 20px 20px;
-    color: var(--text-color);
-    font-family: 'Trebuchet MS', sans-serif;
     margin: 0;
-    padding: 0;
     overflow-x: hidden;
-    transition: background-color 0.8s ease, color 0.8s ease;
+    background: var(--bg) radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 20px 20px;
+    color: var(--text);
+    font: 1rem/1.6 'Trebuchet MS', sans-serif;
 }
 
-/* The Big Sun/Moon */
-#sky-icon {
-    position: fixed;
-    top: 10px;
-    right: 10px;
-    font-size: 3rem; /* Slightly smaller for mobile */
-    z-index: 1000;
-    pointer-events: none;
-    transition: transform 1s ease, filter 1s ease;
-    filter: drop-shadow(0 0 10px var(--magic-gold));
-}
+a { color: var(--green); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
-@media (min-width: 600px) {
-    #sky-icon { font-size: 4rem; top: 15px; right: 15px; }
-}
-
-body.moonlight #sky-icon {
-    transform: rotate(360deg);
-    filter: drop-shadow(0 0 20px #fff);
-}
-
-/* Ensure all text flips to white in moonlight */
-body.moonlight, 
-body.moonlight p, 
-body.moonlight li, 
-body.moonlight span, 
-body.moonlight div:not(.stat-badge) {
-    color: #ffffff !important;
-}
-
-header {
-    text-align: center;
-    padding: 2.5rem 1rem 1rem;
-    background: linear-gradient(rgba(78, 110, 93, 0.15), transparent);
-}
-
-h1 {
-    font-size: 1.8rem;
-    margin: 0.5rem 0;
-    color: var(--forest-green);
-    text-shadow: 1px 1px rgba(0,0,0,0.1);
-    transform: rotate(-1deg);
-}
-
-@media (min-width: 600px) {
-    h1 { font-size: 2.2rem; }
-}
-
-.main-content {
-    max-width: 600px;
-    margin: 0 auto;
-    padding: 1rem;
+/* Navigation */
+.top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
     display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    padding: 8px;
+    background: var(--bg);
+    border-bottom: 2px dashed var(--tan);
 }
+.top-bar a, .top-bar button {
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 20px;
+    background: none;
+    color: var(--green);
+    font: bold .95rem/1.2 'Trebuchet MS', sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+}
+.top-bar a:hover, .top-bar button:hover { background: var(--card); }
+.top-bar a[aria-current] { background: var(--green); color: var(--on-green); }
+
+header { padding: 2rem 1rem .5rem; text-align: center; }
+header p { margin: 0; }
+h1 { margin: .3rem 0; color: var(--green); font-size: clamp(2rem, 7vw, 2.8rem); line-height: 1.15; transform: rotate(-1deg); }
+h2 { margin: 0 0 .8rem; padding-bottom: 6px; border-bottom: 2px dotted var(--tan); color: var(--green); font-size: 1.4rem; line-height: 1.3; }
+h3 { margin: 1.2rem 0 .2rem; color: var(--green); font-size: 1.1rem; }
+
+.main-content { display: flex; flex-direction: column; gap: 1.6rem; max-width: 640px; margin: 0 auto; padding: 1rem; }
 
 .card {
-    background: var(--card-bg);
-    border: 3px dashed var(--acorn-tan);
-    border-radius: 30px 10px 30px 10px;
-    padding: 1.2rem;
-    box-shadow: 5px 5px 0px var(--forest-green);
-    transition: all 0.5s ease;
-    backdrop-filter: blur(5px);
+    padding: 1.3rem;
+    background: var(--card);
+    border: 3px dashed var(--tan);
+    border-radius: 30px 10px;
+    box-shadow: 5px 5px 0 var(--green);
 }
+.card > :last-child { margin-bottom: 0; }
+.soft { color: var(--soft); font-size: .85rem; }
 
-body.moonlight .stat-badge {
-    background: var(--acorn-tan);
-    color: #ffffff;
-    border: 1px solid var(--magic-gold);
-    box-shadow: 0 0 8px rgba(255, 215, 0, 0.4);
-}
-
-h2, h3 {
-    color: var(--forest-green);
-    margin-top: 0;
-    border-bottom: 2px dotted rgba(0,0,0,0.1);
-    padding-bottom: 5px;
-    font-size: 1.4rem;
-}
-
-body.moonlight h2, body.moonlight h3 {
-    border-bottom-color: rgba(255,255,255,0.2);
-}
-
-.btn-moonlight {
-    background: var(--forest-green);
-    color: var(--bg-color);
-    border: none;
-    padding: 8px 16px;
-    border-radius: 20px;
-    cursor: pointer;
-    font-weight: bold;
-    margin-bottom: 10px;
-    transition: all 0.3s;
-    font-size: 0.9rem;
-}
-
-.leaf { position: fixed; top: -50px; font-size: 24px; z-index: 10; animation: fall linear infinite; cursor: pointer; user-select: none; }
-@keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
-
-/* Gallery Styling - Enhanced for Mobile */
-.selfie-gallery { 
-    display: flex; 
-    overflow-x: auto; 
-    gap: 15px; 
-    padding: 20px 10px; 
-    scrollbar-width: none; 
-    -webkit-overflow-scrolling: touch; /* Smooth scroll for iOS */
-}
-.selfie-gallery::-webkit-scrollbar { display: none; }
-
-.polaroid { 
-    background: var(--polaroid-bg); 
-    border: 3px dashed var(--acorn-tan); 
-    border-radius: 20px; 
-    padding: 10px; 
-    flex: 0 0 180px; /* Slightly wider for better text fit */
-    transform: rotate(var(--r)); 
-    transition: background 0.8s ease; 
-    box-shadow: 3px 3px 10px rgba(0,0,0,0.1);
-}
-.polaroid img { width: 100%; border-radius: 15px; height: 140px; object-fit: cover; }
-.polaroid p { font-size: 0.8rem; margin: 8px 0 0; text-align: center; }
-
-.btn-squeak {
-    background: var(--berry-red);
-    color: white;
-    border: none;
-    padding: 30px 60px;
-    border-radius: 100px;
-    cursor: pointer;
-    font-size: 1.4rem;
-    width: 100%;
-    font-weight: bold;
-    box-shadow: 0 6px var(--acorn-tan);
-    margin-bottom: 2rem;
-    transition: transform 0.1s ease;
-}
-.btn-squeak:active {
-    transform: translateY(2px);
-    box-shadow: 0 4px var(--acorn-tan);
-}
-
-.badge-container { display: flex; flex-wrap: wrap; gap: 8px; }
-.stat-badge { background: var(--forest-green); color: white; padding: 6px 12px; border-radius: 15px; font-size: 0.75rem; }
-
-footer {
-    text-align: center;
-    padding: 2rem 1rem;
-    margin-top: 2rem;
-    border-top: 2px dashed var(--acorn-tan);
-    font-size: 0.9rem;
-    opacity: 0.8;
-}
-
-.footer-links { margin-top: 10px; }
-.footer-links span { margin: 0 10px; font-size: 1.2rem; cursor: pointer; }
-
-/* Minigame Styles */
-.game-container {
-    position: relative;
-    width: 100%;
-    height: 300px;
-    background: linear-gradient(to bottom, #a8e6cf 0%, #dcedc1 100%);
-    border-radius: 15px;
-    overflow: hidden;
-    border: 2px solid var(--forest-green);
-    cursor: crosshair;
-}
-
-body.moonlight .game-container {
-    background: linear-gradient(to bottom, #2c3e50 0%, #000000 100%);
-}
-
-#player-squirrel {
-    position: absolute;
-    bottom: 10px;
-    left: 50%;
-    font-size: 2.5rem;
-    transform: translateX(-50%);
-    transition: left 0.1s ease-out;
-    user-select: none;
-}
-
-.game-nut {
-    position: absolute;
-    font-size: 1.5rem;
-    user-select: none;
-}
-
-.game-stats {
-    display: flex;
-    justify-content: space-between;
-    font-weight: bold;
-    margin-bottom: 10px;
-}
-
-#start-game-btn {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 20;
-}
-
-/* Navigation Styling */
-.forest-nav {
-    margin-bottom: 20px;
-    padding: 10px;
-    background: rgba(255, 255, 255, 0.3);
-    backdrop-filter: blur(10px);
-    border-radius: 50px;
-    border: 2px solid var(--acorn-tan);
+/* Buttons and forms */
+.btn {
     display: inline-block;
-}
-
-body.moonlight .forest-nav {
-    background: rgba(44, 62, 80, 0.6);
-}
-
-.nav-links {
-    display: flex;
-    gap: 15px;
-    padding: 5px 15px;
-}
-
-.nav-item {
+    padding: 11px 22px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--green);
+    color: var(--on-green);
+    font: bold 1rem/1.2 'Trebuchet MS', sans-serif;
     text-decoration: none;
-    color: var(--forest-green);
-    font-weight: bold;
-    font-size: 0.9rem;
-    transition: transform 0.2s, color 0.2s;
+    cursor: pointer;
+    transition: transform .15s, filter .15s;
 }
+.btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .6; cursor: default; transform: none; }
+.btn.red { background: var(--red); color: #fff; }
+.moonlight .btn.red { color: #1a252f; }
+.link { padding: 0; border: 0; background: none; color: var(--green); font: inherit; text-decoration: underline; cursor: pointer; }
 
-.nav-item:hover {
-    transform: translateY(-2px);
-    color: var(--berry-red);
+form { display: grid; gap: 12px; }
+label { display: grid; gap: 4px; font-weight: bold; font-size: .9rem; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: normal; }
+input:not([type=checkbox]), textarea {
+    width: 100%;
+    padding: 11px 14px;
+    border: 2px solid var(--tan);
+    border-radius: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 1rem/1.4 'Trebuchet MS', sans-serif;
 }
+textarea { min-height: 110px; resize: vertical; }
+form .btn { justify-self: start; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.row input { flex: 1 1 200px; width: auto; }
+.message { margin: 0; }
+.message:empty { display: none; }
+.message.bad { color: var(--red); }
+.nickname { display: none; }
 
-body.moonlight .nav-item {
-    color: #ffffff;
+/* Blog */
+.post-date { margin: 0; color: var(--soft); font-size: .85rem; }
+.post-body { white-space: pre-line; }
+.post h2 { border: 0; margin-bottom: 0; padding: 0; }
+
+blockquote { margin: 1rem 0; padding-left: 12px; border-left: 3px solid var(--red); font-style: italic; }
+.watch-list { display: grid; gap: 10px; margin: 0; }
+.watch-list div { padding: 10px 14px; border-left: 4px solid var(--tan); background: var(--bg); border-radius: 0 12px 12px 0; }
+.watch-list .danger { border-color: var(--red); }
+.watch-list dt { font-weight: bold; }
+.watch-list dd { margin: 0; }
+
+/* Photos */
+.gallery { display: flex; gap: 16px; margin: 0 -1.3rem; padding: 12px 1.3rem 16px; overflow-x: auto; scroll-snap-type: x proximity; }
+.polaroid { flex: 0 0 190px; margin: 0; padding: 10px; background: var(--bg); border: 2px solid var(--tan); border-radius: 14px; transform: rotate(var(--r)); scroll-snap-align: center; }
+.polaroid img { display: block; width: 100%; height: 140px; border-radius: 8px; object-fit: cover; }
+.polaroid figcaption { margin-top: 8px; font-size: .85rem; line-height: 1.4; text-align: center; }
+
+.badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge { padding: 5px 12px; border-radius: 15px; background: var(--green); color: var(--on-green); font-size: .8rem; }
+
+/* Trash can */
+.trash { position: relative; display: block; width: 200px; height: 270px; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; }
+.trash img { position: absolute; left: 50%; transition: transform .3s cubic-bezier(.2, .9, .3, 1.3); }
+.trash .base { bottom: 0; width: 120px; margin-left: -60px; z-index: 2; }
+.trash .angry { bottom: 40px; width: 100px; margin-left: -50px; z-index: 1; transform: scale(.7); opacity: 0; }
+.trash .lid { bottom: 126px; width: 134px; margin-left: -67px; z-index: 3; }
+.trash.open .angry { transform: translateY(-118px); opacity: 1; }
+.trash.open .lid { transform: translate(92px, 10px) rotate(62deg); }
+@keyframes shake { 25% { transform: translate(-3px, 1px); } 50% { transform: translate(3px, -1px); } 75% { transform: translate(-2px, -2px); } }
+.fury .main-content { animation: shake .15s 5; }
+
+/* Game */
+.game-stats { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; }
+#game-area { position: relative; height: 300px; overflow: hidden; border: 2px solid var(--green); border-radius: 15px; background: linear-gradient(#a8e6cf, #dcedc1); touch-action: none; user-select: none; }
+.moonlight #game-area { background: linear-gradient(#2c3e50, #0b1016); }
+#player, .nut { position: absolute; top: 0; left: 0; line-height: 1; will-change: transform; }
+#player { font-size: 2.5rem; }
+.nut { font-size: 1.5rem; }
+#start-game { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; }
+
+/* Falling leaves */
+.leaf { position: fixed; top: -40px; z-index: 5; padding: 0; border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(calc(100vh + 80px)) rotate(360deg); } }
+
+footer { margin-top: 1.5rem; padding: 1.5rem 1rem 2rem; border-top: 2px dashed var(--tan); color: var(--soft); font-size: .9rem; text-align: center; }
+
+@media (max-width: 420px) { .top-bar a, .top-bar button { padding: 8px; font-size: .85rem; } }
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    .leaf { display: none; }
 }
-
-/* Ensure the header doesn't get too crowded */
-header {
-    padding-top: 4rem; /* Give space for the fixed sun/moon */
-}
-
-.memorial-active {
-    animation: acornGlow 3s infinite alternate;
-    position: relative;
-}
-
-@keyframes acornGlow {
-    0% {
-        color: var(--berry-red);
-        text-shadow: 0 0 5px rgba(186, 45, 66, 0);
-    }
-    50% {
-        color: #d4af37; /* Faint gold for Peanut */
-        text-shadow: 0 0 15px rgba(212, 175, 55, 0.8);
-    }
-    100% {
-        color: var(--berry-red);
-        text-shadow: 0 0 5px rgba(186, 45, 66, 0);
-    }
-}
-
-.trash-container {
-    position: relative;
-    width: 160px;
-    height: 250px; /* Extra height so he doesn't get cut off at the top */
-    margin: 0 auto;
-    overflow: visible; /* Changed to visible so he can 'jump' out of the card */
-}
-
-/* LAYER 1: The Base (Back of the sandwich) */
-.trash-base {
-    position: absolute;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 100px;
-    z-index: 1; /* Lowest layer */
-}
-
-/* LAYER 2: Chester (Middle layer) */
-.chester-surprise {
-    position: absolute;
-    bottom: 40px; /* Starting position inside the can */
-    left: 50%;
-    margin-left: -40px; 
-    width: 80px;
-    z-index: 2; /* HIGHER than the base */
-    opacity: 0; /* Hidden until hover */
-    transition: transform 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28), opacity 0.1s;
-}
-
-/* LAYER 3: The Lid (Front layer) */
-.trash-lid {
-    position: absolute;
-    bottom: 110px; /* Resting on the rim */
-    left: 50%;
-    transform: translateX(-50%);
-    width: 110px;
-    z-index: 3; /* HIGHEST layer - covers Chester's head until he jumps */
-    transition: transform 0.2s ease;
-}
-
-/* --- THE ACTION --- */
-
-/* When the card is hovered: */
-.defensive-perimeter:hover .chester-surprise {
-    opacity: 1;
-    transform: translateY(-120px); /* Adjust this until his feet clear the lid */
-}
-
-.defensive-perimeter:hover .trash-lid {
-    /* Lift the lid slightly so he can escape */
-    transform: translateX(-50%) translateY(-20px) rotate(5deg);
-    animation: rattle 0.2s infinite;
-}
-
-@keyframes rattle {
-    0% { transform: translateX(-50%) translateY(-20px) rotate(5deg); }
-    50% { transform: translateX(-50%) translateY(-20px) rotate(-5deg); }
-    100% { transform: translateX(-50%) translateY(-20px) rotate(5deg); }
-}
-
-/* 1. The Screen Shake - Apply to the wrapper or body */
-body.chester-fury {
-    animation: screenShake 0.1s infinite !important;
-    overflow: hidden; /* Prevents scrollbars from jumping during shake */
-}
-
-/* 2. The Red Vignette - Forced to stay on top */
-body.chester-fury::after {
-    content: "" !important;
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 300vw !important;
-    height: 300vh !important;
-    /* Red gradient that fades from the center */
-    background: radial-gradient(circle, rgba(186, 45, 66, 0) 30%, rgba(186, 45, 66, 0.7) 100%) !important;
-    pointer-events: none !important;
-    z-index: 99999 !important; /* Higher than any other element */
-    display: block !important;
-}
-
-@keyframes screenShake {
-    0% { transform: translate(2px, 1px) rotate(0deg); }
-    25% { transform: translate(-1px, -2px) rotate(-1deg); }
-    50% { transform: translate(-3px, 0px) rotate(1deg); }
-    75% { transform: translate(3px, 2px) rotate(0deg); }
-    100% { transform: translate(1px, -1px) rotate(1deg); }
-}
-
-
-/* Newsletter sign-up */
-.signup-form { display: flex; flex-wrap: wrap; gap: 10px; }
-.signup-form input[type=email] { flex: 1 1 200px; min-width: 0; padding: 10px 14px; border: 2px solid var(--acorn-tan); border-radius: 20px; font: inherit; font-size: 1rem; color: #3d2b1f; background: #fff; }
-.signup-form .btn-moonlight { margin: 0; }
-.signup-form .btn-moonlight:disabled { opacity: 0.6; cursor: default; }
-.signup-extra { display: none; }
+@media print { .top-bar, .btn, .leaf { display: none; } }
