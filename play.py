@@ -4,7 +4,7 @@ import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from accounts import Refused, one, run
+from accounts import Refused, everyone, one, run
 
 # XP per point, and the most points a second that real play can reach. Scores come from the browser,
 # so a result is refused if it is faster than that.
@@ -38,6 +38,16 @@ def progress(user):
     return {'xp': xp, 'level': level, 'title': TITLES[min(level, len(TITLES)) - 1],
             'level_xp': xp - starts_at(level), 'level_size': starts_at(level + 1) - starts_at(level),
             'best': {r['game']: r['best'] for r in run('SELECT game, best FROM scores WHERE user = ? AND best > 0', user['id'])}}
+
+
+def people():
+    """Everyone's profile for the admin page. Never includes addresses or what they wrote to Chester."""
+    profiles = []
+    for person in everyone():
+        activity = one('SELECT coalesce(sum(acorn), 0) AS acorns, max(day) AS last_active FROM days WHERE user = ?', person['id'])
+        profiles.append({**person, **progress(person), **dict(activity)})
+        del profiles[-1]['id']
+    return profiles
 
 
 def award(user, amount):

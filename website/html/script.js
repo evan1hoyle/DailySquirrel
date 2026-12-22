@@ -251,6 +251,29 @@ if ($('admin')) {
     list.addEventListener('change', count);
     $('pick-all').addEventListener('change', (e) => { boxes().forEach((b) => { b.checked = e.target.checked; }); count(); });
 
+    const GAME_NAMES = { harvest: 'Acorn Harvest Dash', fence: 'Fence Run', feeder: 'Feeder Raid', memory: 'Where Did I Bury It?' };
+    function profile(person) {
+        const facts = document.createElement('dl');
+        facts.className = 'profile';
+        facts.hidden = true;
+        const add = (title, value) => {
+            const dt = document.createElement('dt'), dd = document.createElement('dd');
+            dt.textContent = title;
+            dd.textContent = value;
+            facts.append(dt, dd);
+        };
+        add('Name', person.name);
+        add('Role', person.role);
+        add('Joined', new Date(person.joined * 1000).toLocaleDateString());
+        // Noon, so the date does not shift in other time zones.
+        add('Last active', person.last_active ? new Date(person.last_active + 'T12:00').toLocaleDateString() : 'Nothing yet');
+        add('Level', `${person.level}, ${person.title} (${person.xp} XP)`);
+        add('Squeaks sent', person.squeaks);
+        add('Acorns for Peanut', person.acorns);
+        Object.entries(GAME_NAMES).forEach(([id, title]) => add(`${title} best`, person.best[id] || 'Not played'));
+        return facts;
+    }
+
     function personRow(person, owner) {
         const row = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input');
         const text = document.createElement('span'), name = document.createElement('strong'), details = document.createElement('span');
@@ -259,11 +282,21 @@ if ($('admin')) {
         box.disabled = !person.confirmed;
         name.textContent = person.username;
         details.className = 'soft';
-        details.textContent = ` ${person.name}, joined ${new Date(person.joined * 1000).toLocaleDateString()}, ` +
-            (person.confirmed ? `squeaks: ${person.squeaks}` : 'not confirmed yet') + (person.role === 'user' ? '' : `, ${person.role}`);
+        details.textContent = ` ${person.name}` + (person.confirmed ? '' : ', not confirmed yet') + (person.role === 'user' ? '' : `, ${person.role}`);
         text.append(name, details);
         label.append(box, text);
-        row.append(label);
+        const facts = profile(person), view = document.createElement('button');
+        view.type = 'button';
+        view.className = 'link';
+        view.textContent = 'View';
+        view.setAttribute('aria-label', `View ${person.username}`);
+        view.setAttribute('aria-expanded', 'false');
+        view.addEventListener('click', () => {
+            facts.hidden = !facts.hidden;
+            view.textContent = facts.hidden ? 'View' : 'Hide';
+            view.setAttribute('aria-expanded', String(!facts.hidden));
+        });
+        row.append(label, view);
         if (person.confirmed && (person.role === 'user' || (person.role === 'admin' && owner))) {
             const button = document.createElement('button'), promote = person.role === 'user';
             button.type = 'button';
@@ -283,6 +316,7 @@ if ($('admin')) {
             });
             row.append(button);
         }
+        row.append(facts);
         return row;
     }
     async function load() {
