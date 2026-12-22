@@ -1,6 +1,7 @@
 # Daily Squirrel
 
-[chesteracornson.com](https://chesteracornson.com), plus a daily squirrel photo and fact by email.
+[chesteracornson.com](https://chesteracornson.com): the diary of a squirrel, letters he answers by email, and a daily
+squirrel photo and fact.
 
 ## How the emails work
 
@@ -14,21 +15,33 @@
 To add someone by hand, add them as a contact in the
 [Resend dashboard](https://resend.com/audience) and put them in the "Daily Squirrel" segment.
 
-Resend's free plan covers 1,000 contacts and 100 single emails (such as confirmations) a day.
-The sign-up service stops at 80 confirmations a day.
+Resend's free plan covers 1,000 contacts, counting both subscribers and account holders.
 
-## The daily blog
+## The diary
 
-`update_blog.py` writes Chester's post with Gemini after 8 am Eastern. It runs every hour from the
-`deploy` user's crontab and does nothing once that day's post exists, so failed attempts are retried.
+`update_blog.py` writes Chester's entry with Gemini after 8 am Eastern. It runs every hour from the
+`deploy` user's crontab and does nothing once that day's entry exists, so failed attempts are retried.
 
-These are kept on the server and not in git, so back them up:
+- `lore.txt` holds the fixed facts about Chester, Emily, Killer, Willow and Peanut. Edit it on the server to
+  change the story; both the diary and the letters follow it.
+- How he writes is in `VOICE` in `chester.py`. What an entry can be about is in `THREADS` in `update_blog.py`.
+- `python3 update_blog.py --date 2026-12-01` adds an entry for an earlier day.
 
-- `website/html/blog_archive.json`: all the posts
-- `lore.txt`: the background story Gemini follows; edit it to steer the plot
-- `~/.config/chester-blog.env`: `GEMINI_API_KEY`
+## Accounts and squeaks
 
-The log is `~/chester-blog.log`.
+Visitors make an account (username, name, email, password), confirm their email, and can then send Chester
+a "squeak". `accounts.py` has Gemini write a reply from the lore and recent entries, and emails it to them.
+
+- The server stores the username, name, a scrambled password and a Resend contact ID. The email address is only
+  in Resend. Account holders get the daily email only if they ask for it.
+- A squeak's text is erased once it is answered. If Gemini or Resend is down, it is retried for several hours.
+- Limits: 3 squeaks a day per person and 30 in total, and 60 confirmation or reset emails a day. Together these stay
+  under Resend's free limit of 100 single emails a day.
+
+## Not in git, so back these up
+
+On the server: `/var/lib/chester/chester.db` (accounts), `website/html/blog_archive.json` (entries), `lore.txt`,
+`/etc/dailysquirrel.env` and `~/.config/chester-blog.env` (keys). The diary's log is `~/chester-blog.log`.
 
 ## Server setup
 

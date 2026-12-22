@@ -1,258 +1,284 @@
-// --- 1. Global State ---
-let gameActive = false;
-let gameScore = 0;
-let highScore = 0;
-let playerPos = 50; 
-let nutCount = 0;
-let audioContextUnlocked = false; 
+const $ = (id) => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+    get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+    set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage can be blocked */ } }
+};
 
-// --- 2. Master Initialization ---
-document.addEventListener('DOMContentLoaded', () => {
-    // A. Hard Reset: Kill any "ghost" styles or audio from a previous session
-    document.body.classList.remove('chester-fury');
-    const scream = document.getElementById('chester-scream');
-    if (scream) {
-        scream.pause();
-        scream.currentTime = 0;
-        scream.muted = true; // Essential: Start muted to bypass autoplay blocks
-    }
-
-    // B. Load Background Content (Non-Interactive)
-    initBlogAndTheme();
-    checkTuesdayCommemoration();
-    setInterval(createLeaf, 800);
-
-    // C. The Splash Screen "Power-On" Sequence
-    const splash = document.getElementById('splash-screen');
-    const okBtn = document.getElementById('protocol-ok');
-
-    if (okBtn && splash) {
-        okBtn.addEventListener('click', function() {
-            // 1. CREATE THE AUDIO DYNAMICALLY (Nuclear Fix)
-            // By creating it here, the browser 100% associates it with a click.
-            chesterScream = new Audio('audio/squirrel.mp3');
-            chesterScream.id = 'chester-scream';
-            chesterScream.preload = 'auto';
-            
-            // Prime it
-            chesterScream.play().then(() => {
-                chesterScream.pause();
-                chesterScream.currentTime = 0.5;
-            }).catch(e => console.log("Manual unlock required"));
-
-            // 2. INITIALIZE SYSTEMS
-            initControls();
-            initChesterDefenses();
-            initBlogAndTheme();
-
-            // 3. EXIT SPLASH
-            splash.style.opacity = '0';
-            setTimeout(() => splash.remove(), 500);
-        }, { once: true });
-    }
-
-    // D. Theme Persistence
-    if (localStorage.getItem('theme') === 'dark') toggleMoonlight();
-});
-
-function initChesterDefenses() {
-    const trashCard = document.getElementById('trashcan-perimeter');
-    const body = document.body;
-
-    if (!trashCard) return;
-
-    const startChaos = (e) => {
-        // Prevent mobile scroll/zoom/phantom clicks
-        if (e.type === 'touchstart') e.preventDefault(); 
-        
-        body.classList.add('chester-fury');
-        trashCard.classList.add('active');
-        
-        if (chesterScream) {
-            chesterScream.currentTime = 0.5;
-            chesterScream.play().catch(() => {});
-        }
-    };
-
-    const stopChaos = () => {
-        body.classList.remove('chester-fury');
-        trashCard.classList.remove('active');
-        if (chesterScream) {
-            chesterScream.pause();
-            chesterScream.currentTime = 0.5;
-        }
-    };
-
-    // Desktop
-    trashCard.addEventListener('mouseenter', startChaos);
-    trashCard.addEventListener('mouseleave', stopChaos);
-
-    // Mobile
-    trashCard.addEventListener('touchstart', startChaos, { passive: false });
-    trashCard.addEventListener('touchend', stopChaos);
-    trashCard.addEventListener('touchcancel', stopChaos);
-}
-
-// --- 4. Supporting Logic ---
-
-function initControls() {
-    document.addEventListener('keydown', (e) => {
-        if (!gameActive) return;
-        if (e.key === 'ArrowLeft') movePlayer(-10);
-        if (e.key === 'ArrowRight') movePlayer(10);
-    });
-
-    const gameArea = document.getElementById('game-area');
-    if (gameArea) {
-        gameArea.addEventListener('click', (e) => {
-            if (!gameActive) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            movePlayer(x < rect.width / 2 ? -15 : 15);
+async function api(path, body) {
+    let response, result;
+    try {
+        response = await fetch('/api/' + path, body && {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
         });
+        result = await response.json();
+    } catch {
+        throw new Error('Something went wrong. Please try again later.');
+    }
+    if (!response.ok) throw new Error(result.error || 'Something went wrong. Please try again later.');
+    return result;
+}
+
+// Sends a form, shows the outcome in its .message, and keeps the button from being pressed twice.
+function onSubmit(form, send) {
+    form?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('[type=submit]'), message = form.querySelector('.message');
+        button.disabled = true;
+        message.className = 'message';
+        message.textContent = 'One moment...';
+        try {
+            message.textContent = await send(Object.fromEntries(new FormData(form))) || '';
+        } catch (error) {
+            message.classList.add('bad');
+            message.textContent = error.message;
+        }
+        button.disabled = false;
+    });
+}
+
+// ---- Theme ----
+const root = document.documentElement, moonButton = $('moon-btn');
+function showTheme() {
+    const dark = root.classList.contains('moonlight');
+    moonButton.textContent = dark ? '☀️' : '🌙';
+    moonButton.setAttribute('aria-label', dark ? 'Switch to daylight' : 'Switch to moonlight');
+}
+moonButton.addEventListener('click', () => {
+    store.set('chester-theme', root.classList.toggle('moonlight') ? 'dark' : 'light');
+    showTheme();
+});
+showTheme();
+
+// ---- Blog ----
+function postCard(post) {
+    const article = document.createElement('article');
+    article.className = 'card post';
+    for (const [tag, name, text] of [['p', 'post-date', post.date], ['h2', '', post.title], ['p', 'post-body', post.content]]) {
+        const element = document.createElement(tag);
+        element.className = name;
+        element.textContent = text;
+        article.append(element);
+    }
+    return article;
+}
+async function showBlog() {
+    const latest = $('latest-post'), all = $('all-posts');
+    if (!latest && !all) return;
+    try {
+        const posts = await (await fetch('blog_archive.json', { cache: 'no-cache' })).json();
+        if (latest) latest.replaceChildren(...postCard(posts[0]).children);
+        if (all) all.replaceChildren(...posts.map(postCard));
+    } catch {
+        (latest || all).textContent = 'Chester is still sharpening his pencil. Check back soon.';
     }
 }
+showBlog();
 
-function movePlayer(delta) {
-    playerPos = Math.max(5, Math.min(95, playerPos + delta));
-    const player = document.getElementById('player-squirrel');
-    if (player) player.style.left = playerPos + '%';
+// ---- Acorn stash and falling leaves ----
+let stash = Number(store.get('chester-stash')) || 0;
+function addAcorn() {
+    stash++;
+    store.set('chester-stash', stash);
+    if ($('stash')) $('stash').textContent = stash;
+}
+if ($('stash')) $('stash').textContent = stash;
+if ($('tuesday')) $('tuesday').hidden = new Date().getDay() !== 2;
+
+function dropLeaf() {
+    if (document.hidden) return;
+    const leaf = document.createElement('button'), acorn = Math.random() < 0.25;
+    leaf.className = 'leaf';
+    leaf.tabIndex = -1;
+    leaf.setAttribute('aria-hidden', 'true');
+    leaf.textContent = acorn ? '🌰' : ['🍂', '🍃', '🍁'][Math.floor(Math.random() * 3)];
+    leaf.style.left = Math.random() * 94 + 'vw';
+    leaf.style.animationDuration = 6 + Math.random() * 4 + 's';
+    leaf.addEventListener('click', () => {
+        new Audio('audio/pop.mp3').play().catch(() => {});
+        if (acorn) addAcorn();
+        leaf.remove();
+    });
+    leaf.addEventListener('animationend', () => leaf.remove());
+    document.body.append(leaf);
+}
+if (!calm && $('stash')) setInterval(dropLeaf, 2500);
+
+// ---- Trash can ----
+const trash = $('trash');
+if (trash) {
+    const scream = new Audio();
+    scream.preload = 'none';
+    scream.src = 'audio/squirrel.mp3';
+    let timer;
+    trash.addEventListener('click', () => {
+        clearTimeout(timer);
+        trash.classList.add('open');
+        document.body.classList.remove('fury');
+        void document.body.offsetWidth; // restart the shake
+        document.body.classList.add('fury');
+        scream.currentTime = 0.5;
+        scream.play().catch(() => {});
+        timer = setTimeout(() => {
+            trash.classList.remove('open');
+            document.body.classList.remove('fury');
+            scream.pause();
+        }, 1800);
+    });
 }
 
-function startGame() {
-    gameActive = true;
-    gameScore = 0;
-    document.getElementById('game-score').innerText = "0";
-    document.getElementById('start-game-btn').style.display = 'none';
-    spawnGameNut();
-}
+// ---- Acorn Harvest Dash ----
+const area = $('game-area');
+if (area) {
+    const player = $('player'), startButton = $('start-game'), keys = new Set();
+    let best = Number(store.get('chester-best')) || 0, playing = false, nuts = [], score, x, target, last, nextNut;
+    $('high-score').textContent = best;
+    const width = () => area.clientWidth, height = () => area.clientHeight;
+    const place = () => { player.style.transform = `translate(${x - 20}px, ${height() - 52}px)`; };
+    const centre = () => { x = target = width() / 2; place(); };
+    centre();
+    addEventListener('resize', () => { if (!playing) centre(); });
 
-function spawnGameNut() {
-    if (!gameActive) return;
-    const nut = document.createElement('div');
-    nut.className = 'game-nut';
-    nut.innerText = '🌰';
-    nut.style.left = (Math.random() * 90 + 5) + '%';
-    nut.style.top = '-30px';
-    document.getElementById('game-area').appendChild(nut);
-
-    let fallPos = -30;
-    const fallInterval = setInterval(() => {
-        if (!gameActive) { clearInterval(fallInterval); nut.remove(); return; }
-        fallPos += 4; 
-        nut.style.top = fallPos + 'px';
-        if (fallPos > 250 && fallPos < 280) {
-            const nutX = parseFloat(nut.style.left);
-            if (Math.abs(nutX - playerPos) < 12) {
-                gameScore++; nutCount++; 
-                document.getElementById('game-score').innerText = gameScore;
-                document.getElementById('nut-stash').innerText = nutCount;
-                clearInterval(fallInterval); nut.remove();
+    function frame(now) {
+        if (!playing) return;
+        const seconds = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        if (keys.has('ArrowLeft')) target -= 420 * seconds;
+        if (keys.has('ArrowRight')) target += 420 * seconds;
+        target = Math.max(20, Math.min(width() - 20, target));
+        x += (target - x) * Math.min(1, 14 * seconds);
+        place();
+        if (now >= nextNut) {
+            const element = document.createElement('div');
+            element.className = 'nut';
+            element.textContent = '🌰';
+            area.append(element);
+            nuts.push({ element, x: 16 + Math.random() * (width() - 32), y: -30 });
+            nextNut = now + Math.max(450, 1100 - score * 20);
+        }
+        for (const nut of [...nuts]) {
+            nut.y += (150 + score * 4) * seconds;
+            nut.element.style.transform = `translate(${nut.x - 12}px, ${nut.y}px)`;
+            if (nut.y > height() - 70 && nut.y < height() - 25 && Math.abs(nut.x - x) < 34) {
+                nut.element.remove();
+                nuts = nuts.filter((n) => n !== nut);
+                $('game-score').textContent = ++score;
+                addAcorn();
+            } else if (nut.y > height()) {
+                return stop();
             }
         }
-        if (fallPos > 300) { clearInterval(fallInterval); nut.remove(); endGame(); }
-    }, 20);
-    setTimeout(spawnGameNut, Math.max(400, 1000 - (gameScore * 20)));
-}
-
-function endGame() {
-    gameActive = false;
-    if (gameScore > highScore) {
-        highScore = gameScore;
-        document.getElementById('high-score').innerText = highScore;
+        requestAnimationFrame(frame);
     }
-    const btn = document.getElementById('start-game-btn');
-    btn.innerText = `Try Again! (${gameScore})`;
-    btn.style.display = 'block';
-    document.querySelectorAll('.game-nut').forEach(n => n.remove());
-}
-
-function toggleMoonlight() {
-    const body = document.getElementById('main-body');
-    if (!body) return;
-    body.classList.toggle('moonlight');
-    const isDark = body.classList.contains('moonlight');
-    const btn = document.getElementById('moon-btn');
-    if (btn) btn.innerText = isDark ? "☀️ Day" : "🌙 Moonlight";
-    const icon = document.getElementById('sky-icon');
-    if (icon) icon.innerText = isDark ? "🌙" : "☀️";
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
-}
-
-function createLeaf() {
-    const emojis = ['🍂', '🍃', '🍁', '🌰'];
-    const leaf = document.createElement('div');
-    leaf.className = 'leaf';
-    leaf.style.left = (Math.random() * 100) + 'vw';
-    leaf.innerText = emojis[Math.floor(Math.random() * emojis.length)];
-    leaf.onclick = () => {
-        const crunch = document.getElementById('crunch-sound');
-        if (crunch) { crunch.currentTime = 0; crunch.play(); }
-        if (leaf.innerText === '🌰') {
-            nutCount++;
-            document.getElementById('nut-stash').innerText = nutCount;
-        }
-        leaf.remove();
-    };
-    document.body.appendChild(leaf);
-    setTimeout(() => leaf.remove(), 7000);
-}
-
-function checkTuesdayCommemoration() {
-    const isTuesday = new Date().getDay() === 2;
-    const memorial = document.getElementById('tuesday-memorial');
-    const stash = document.getElementById('nut-stash');
-    if (memorial) memorial.style.visibility = isTuesday ? 'visible' : 'hidden';
-    if (stash && isTuesday) {
-        stash.classList.add('memorial-active');
-        stash.innerText = '1';
+    function stop() {
+        playing = false;
+        keys.clear();
+        nuts.forEach((n) => n.element.remove());
+        nuts = [];
+        if (score > best) store.set('chester-best', best = score);
+        $('high-score').textContent = best;
+        startButton.textContent = `Play again (you caught ${score})`;
+        startButton.hidden = false;
     }
+    startButton.addEventListener('click', () => {
+        playing = true;
+        score = 0;
+        $('game-score').textContent = 0;
+        startButton.hidden = true;
+        centre();
+        last = nextNut = performance.now();
+        requestAnimationFrame(frame);
+    });
+    const aim = (event) => { if (playing) target = event.clientX - area.getBoundingClientRect().left; };
+    area.addEventListener('pointerdown', aim);
+    area.addEventListener('pointermove', aim);
+    addEventListener('keydown', (event) => {
+        if (!playing || !event.key.startsWith('Arrow')) return;
+        event.preventDefault();
+        keys.add(event.key);
+    });
+    addEventListener('keyup', (event) => keys.delete(event.key));
 }
 
-async function fetchChesterBlog() {
-    try {
-        const r = await fetch('blog_archive.json');
-        const d = await r.json();
-        document.getElementById('blog-date').innerText = d[0].date;
-        document.getElementById('blog-content').innerHTML = d[0].content;
-    } catch (e) {
-        document.getElementById('blog-content').innerHTML = "<p>Chester is still writing...</p>";
-    }
-}
-
-async function loadArchives() {
-    const list = document.getElementById('archive-list');
-    if (!list) return;
-    try {
-        const r = await fetch('blog_archive.json');
-        const arc = await r.json();
-        list.innerHTML = arc.map(p => `<section class="card"><h3>${p.date}</h3><p>${p.content}</p></section>`).join('');
-    } catch (e) { list.innerHTML = "Archives guarded by a sleepy owl."; }
-}
-
-function initBlogAndTheme() {
-    if (new Date().getHours() >= 18 || new Date().getHours() < 6) toggleMoonlight();
-    fetchChesterBlog();
-    loadArchives();
-}
-
-// --- 5. Newsletter sign-up ---
-document.getElementById('signup-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.target, button = form.querySelector('button'), message = document.getElementById('signup-message');
-    button.disabled = true;
-    message.textContent = 'Sending...';
-    try {
-        const response = await fetch('/api/subscribe', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: document.getElementById('signup-email').value, nickname: document.getElementById('signup-nickname').value })
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error);
-        message.textContent = 'Almost there! Check your inbox for a link to confirm.';
-        form.reset();
-    } catch (err) {
-        message.textContent = err instanceof TypeError || err instanceof SyntaxError ? 'Something went wrong. Please try again later.' : err.message;
-    }
-    button.disabled = false;
+// ---- Daily email ----
+onSubmit($('signup-form'), async (data) => {
+    await api('subscribe', data);
+    $('signup-form').reset();
+    return 'Almost there! Check your inbox for a link to confirm.';
 });
+
+// ---- Accounts ----
+function showUser(user) {
+    document.querySelectorAll('[data-for]').forEach((e) => { e.hidden = (e.dataset.for === 'member') !== Boolean(user); });
+    if (!user) return;
+    document.querySelectorAll('[data-user]').forEach((e) => { e.textContent = user[e.dataset.user]; });
+    if ($('squeaks-left')) $('squeaks-left').textContent = user.squeaks_left === 1 ? '1 squeak left today' : `${user.squeaks_left} squeaks left today`;
+}
+if (document.querySelector('[data-for]')) {
+    api('me').then((result) => showUser(result.user), () => showUser(null));
+}
+
+onSubmit($('squeak-form'), async (data) => {
+    const result = await api('squeak', data);
+    $('squeak-form').reset();
+    showUser(result.user);
+    return 'Squeak delivered! Chester is writing back. Look for his letter in your inbox in a few minutes.';
+});
+
+// ---- Account page ----
+const panels = document.querySelectorAll('[data-panel]');
+if (panels.length) {
+    const resetToken = location.hash.startsWith('#reset=') ? location.hash.slice(7) : '';
+    if (resetToken) history.replaceState(null, '', location.pathname);
+    const show = (name) => panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
+    document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => show(b.dataset.show)));
+    const fromHash = () => (location.hash === '#join' ? 'join' : 'login');
+    show(resetToken ? 'reset' : fromHash());
+    addEventListener('hashchange', () => show(fromHash()));
+    if (!resetToken) api('me').then((result) => { if (result.user) { showUser(result.user); show('home'); } }, () => {});
+
+    onSubmit($('login-form'), async (data) => {
+        await api('login', data);
+        location.href = '/#squeak';
+    });
+    onSubmit($('join-form'), async (data) => {
+        await api('register', { ...data, daily: data.daily === 'on' });
+        $('join-form').reset();
+        return 'Almost there! Check your inbox and use the link to confirm your account.';
+    });
+    onSubmit($('forgot-form'), async (data) => {
+        await api('forgot', data);
+        return 'If that account exists, a reset link is on its way to its email address.';
+    });
+    onSubmit($('reset-form'), async (data) => {
+        await api('reset', { ...data, token: resetToken });
+        show('login');
+        $('login-form').querySelector('.message').textContent = 'Password changed. You can log in now.';
+    });
+    onSubmit($('delete-form'), async (data) => {
+        await api('delete', data);
+        location.href = '/';
+    });
+    $('logout').addEventListener('click', async () => {
+        await api('logout', {}).catch(() => {});
+        location.href = '/';
+    });
+}
+
+// ---- Confirmation page ----
+if ($('confirm-form')) {
+    const token = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname);
+    if (!token) {
+        $('confirm-text').textContent = 'This link is incomplete. Open it from your email, or sign up again.';
+        $('confirm-form').hidden = true;
+    }
+    onSubmit($('confirm-form'), async () => {
+        const result = await api('confirm', { token });
+        $('confirm-form').hidden = true;
+        $('confirm-text').textContent = result.account
+            ? 'Your account is ready. Log in and send Chester a squeak!'
+            : "You're in! Your first squirrel arrives with the next morning's post.";
+        $('confirm-login').hidden = !result.account;
+    });
+}

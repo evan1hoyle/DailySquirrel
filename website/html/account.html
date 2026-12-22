@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your account</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/resume.html">Resume</a><a href="/account.html" aria-current=page>Account</a><button id="moon-btn" type="button">🌙</button></nav>
+    <header>
+        <h1>Your account</h1>
+        <p><em>For friends of the attic</em></p>
+    </header>
+
+    <main class="main-content">
+        <section class="card" data-panel="login">
+            <h2>Log in</h2>
+            <form id="login-form">
+                <label>Username
+                    <input type="text" name="username" autocomplete="username" required autocapitalize="none" maxlength="20">
+                </label>
+                <label>Password
+                    <input type="password" name="password" autocomplete="current-password" required>
+                </label>
+                <button class="btn" type="submit">Log in</button>
+                <p class="message" role="status"></p>
+            </form>
+            <p>New here? <button class="link" type="button" data-show="join">Make an account</button><br><button class="link" type="button" data-show="forgot">Forgot your password?</button></p>
+        </section>
+
+        <section class="card" data-panel="join" hidden>
+            <h2>Make an account</h2>
+            <form id="join-form">
+                <label>Username
+                    <input type="text" name="username" autocomplete="username" required autocapitalize="none" minlength="3" maxlength="20" pattern="[A-Za-z0-9_.\-]+" title="Letters, numbers, dots, dashes or underscores">
+                </label>
+                <label>Name (what Chester calls you)
+                    <input type="text" name="name" autocomplete="given-name" required maxlength="40">
+                </label>
+                <label>Email
+                    <input type="email" name="email" autocomplete="email" required maxlength="254">
+                </label>
+                <label>Password (at least 8 characters)
+                    <input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="200">
+                </label>
+                <input class="nickname" name="nickname" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <label class="check"><input type="checkbox" name="daily"> Also send me the Daily Squirrel email</label>
+                <button class="btn" type="submit">Make my account</button>
+                <p class="message" role="status"></p>
+            </form>
+            <p class="soft">Your email address is kept by our email service, Resend, and not on this website. Your squeaks and recent diary entries are sent to Google's Gemini, which writes Chester's replies.</p>
+            <p>Already have one? <button class="link" type="button" data-show="login">Log in</button></p>
+        </section>
+
+        <section class="card" data-panel="forgot" hidden>
+            <h2>Forgot your password?</h2>
+            <form id="forgot-form">
+                <label>Username
+                    <input type="text" name="username" autocomplete="username" required autocapitalize="none" maxlength="20">
+                </label>
+                <button class="btn" type="submit">Email me a reset link</button>
+                <p class="message" role="status"></p>
+            </form>
+            <p><button class="link" type="button" data-show="login">Back to log in</button></p>
+        </section>
+
+        <section class="card" data-panel="reset" hidden>
+            <h2>Choose a new password</h2>
+            <form id="reset-form">
+                <label>New password (at least 8 characters)
+                    <input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="200">
+                </label>
+                <button class="btn" type="submit">Save password</button>
+                <p class="message" role="status"></p>
+            </form>
+        </section>
+
+        <section class="card" data-panel="home" hidden>
+            <h2>Hello, <span data-user="name"></span></h2>
+            <p>You are logged in as <strong data-user="username"></strong>.</p>
+            <p class="row"><a class="btn red" href="/#squeak">Send a squeak</a> <button class="link" type="button" id="logout">Log out</button></p>
+            <details>
+                <summary>Delete my account</summary>
+                <p>This removes your account for good. If you also get the Daily Squirrel, stop it with the unsubscribe link in that email.</p>
+                <form id="delete-form">
+                <label>Your password
+                    <input type="password" name="password" autocomplete="current-password" required>
+                </label>
+                    <button class="btn red" type="submit">Delete my account</button>
+                    <p class="message" role="status"></p>
+                </form>
+            </details>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!</p>
+    </footer>
+</body>
+</html>

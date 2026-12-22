@@ -3,174 +3,127 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Whimsical World of Chester Acornson</title>
+    <title>Chester Acornson</title>
+    <meta name="description" content="The diary of Chester Acornson, a squirrel at war with a girl, two dogs and a trash can.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
     <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
 </head>
-<body id="main-body">
-
-    <div id="splash-screen" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #1a1a1a; color: white; z-index: 100000; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-family: 'Courier New', Courier, monospace;">
-        <h1 style="color: var(--berry-red); margin-bottom: 10px;">⚠️ UNAUTHORIZED ACCESS DETECTED</h1>
-        <p style="max-width: 400px; padding: 0 20px;">You are attempting to enter the <strong>Great Insulation Tundra</strong>. Chester Acornson is currently armed and highly paranoid.</p>
-        <button id="protocol-ok" style="margin-top: 20px; padding: 15px 30px; background: var(--berry-red); color: white; border: none; cursor: pointer; font-weight: bold; border-radius: 5px; box-shadow: 0 4px 0 #8a1d2d;">
-            I UNDERSTAND THE RISKS
-        </button>
-    </div>
-
-    <div id="sky-icon">☀️</div>
-
+<body>
+    <nav class="top-bar" aria-label="Main"><a href="/" aria-current=page>Home</a><a href="/archives.html">Diary</a><a href="/resume.html">Resume</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
     <header>
-        <nav class="forest-nav">
-            <div class="nav-links">
-                <a href="index.html" class="nav-item">🏡 The Hollow</a>
-                <a href="archives.html" class="nav-item">📜 Daily Blog</a>
-                <a href="resume.html" class="nav-item">💼 Resume</a>
-            </div>
-        </nav>
-        <br>
-        <button id="moon-btn" class="btn-moonlight" onclick="toggleMoonlight()">🌙 Switch to Moonlight</button>
-        <br>
-        <span class="wand-sparkle">✦ TALES FROM THE HOLLOW ✦</span>
         <h1>Chester Acornson</h1>
-        <p><em>Archivist of the Whispering Woods</em></p>
+        <p><em>General of the Great Insulation Tundra</em></p>
     </header>
 
     <main class="main-content">
         <section class="card">
-            <h2>The Tundra Manifesto</h2>
-            <p class="backstory-text">
-                I operate from the <strong>Great Insulation Tundra</strong>—a dusty, fiberglass-choked bastion providing the high ground over the driveway. From these rafters, I maintain my vigil. I am the shadow in the eaves; I am the itch in the human's perimeter.
-            </p>
-            
-            <p class="backstory-text">
-                The beast downstairs, <strong>"Killer,"</strong> continues her relentless psychological warfare. Her "tail-wags" are clearly rhythmic codes meant to break my resolve. Meanwhile, the human girl, Emily, persists in her illegal occupation of my ancestral nut-storage sectors.
-            </p>
+            <h2>From the attic</h2>
+            <p>I am Chester Acornson. I hold the attic of an ordinary house, which I call the <strong>Great Insulation Tundra</strong>. From the vent I can see the driveway, the bird feeder, the oak, and everyone who wishes me harm.</p>
+            <blockquote>"Every Tuesday I leave one acorn on the windowsill. It is for Peanut. It is always for Peanut."</blockquote>
+            <p><strong>Acorn stash:</strong> <span id="stash">0</span> <span class="soft">(catch the falling ones)</span></p>
+            <p id="tuesday" class="soft" hidden>It is Tuesday. Peanut's acorn is on the windowsill.</p>
+        </section>
 
-            <blockquote style="border-left: 3px solid var(--berry-red); padding-left: 10px; font-style: italic;">
-                "Every Tuesday, a single acorn rests on the windowsill for Peanut. Lost to the Trash Can Abduction of '26... never again. I shall launch tactical strikes upon any human who dares approach the lid of that drowning-trap."
-            </blockquote>
-
-            <div style="background: rgba(186, 45, 66, 0.1); border-radius: 8px; padding: 10px; margin: 10px 0; border: 1px dashed var(--berry-red);">
-                <p style="font-size: 0.85rem; margin: 0;"><strong>⚠️ ACTIVE DEFENSE PROTOCOL: TACTICAL MAWLING</strong></p>
-                <p style="font-size: 0.8rem; margin: 5px 0 0;"><em>Triggered when Emily approaches the Trash Can.</em> "For Peanut! Taste the fury of the Tundra!"</p>
-            </div>
-
-            <hr>
-
-            <p><strong>Primary Objective:</strong> Severing the copper lifelines of the Screaming Floor-Beast (the vacuum) to end its cycle of human-inflicted torture.</p>
-            <p><strong>Current Stash:</strong> <span id="nut-stash" style="color:var(--berry-red); font-weight:bold;">0</span> Acorns collected!</p>
-            <span id="tuesday-memorial" style="font-size: 0.8rem; margin-left: 10px; visibility: hidden;">(The Single Acorn rests)</span>
+        <section class="card" aria-label="Latest diary entry">
+            <div id="latest-post" class="post"><p>Unrolling today's entry...</p></div>
+            <p><a href="/archives.html">Read the whole diary</a></p>
         </section>
 
         <section class="card">
-            <h3>Chester's Squirrel-fies 🐿️📸</h3>
-            <div class="selfie-gallery">
-                <div class="polaroid" style="--r: -3deg;">
-                    <img src="pics/squirrel4.jpg" alt="Blurry squirrel running">
-                    <p>RUN! Killer is back! 🐕💨🏃‍♂️</p>
-                </div>
-                <div class="polaroid" style="--r: 2deg;">
-                    <img src="pics/squirrel3.jpg" alt="Squirrel looking solemn">
-                    <p>Rest in Peace, Peanut. Gone but not forgotten 🪦😔 #GoneTooSoon</p>
-                </div>
-                <div class="polaroid" style="--r: -2deg;">
-                    <img src="pics/squirrel.jpg" alt="Squirrel at sunset">
-                    <p>Catching that golden hour glow ✨🧡</p>
-                </div>
-                <div class="polaroid" style="--r: 3deg;">
-                    <img src="pics/squirrel1.jpg" alt="Squirrel in a tree">
-                    <p>Home sweet nest 🏡🌳 #Chilln</p>
-                </div>
-                <div class="polaroid" style="--r: -1deg;">
-                    <img src="pics/squirrel2.jpg" alt="Squirrel eating seeds">
-                    <p>Mission Impossible: Bird Feeder Edition 🥜🕵️‍♂️</p>
-                </div> 
-            </div>
+            <h2>The watch list</h2>
+            <dl class="watch-list">
+                <div class="danger"><dt>Willow</dt><dd>A dog. Fast, silent and clever. If you see Willow, climb. Do not stop to explain.</dd></div>
+                <div><dt>Killer</dt><dd>A golden retriever. Chases me daily, catches me never. Too slow. Very pleased with herself anyway.</dd></div>
+                <div><dt>Emily</dt><dd>The human girl. Enemy of every squirrel on this street. Guards the bird feeder as if she eats from it.</dd></div>
+                <div><dt>Peanut</dt><dd>Not a threat. My best friend. Lost to the trash can. This list is the only place I may write his name every day.</dd></div>
+            </dl>
         </section>
 
-        <section class="card defensive-perimeter" id="trashcan-perimeter">
-            <h2>The Trash Can (Do Not Approach)</h2>
-            <div class="trash-container">
-                <div class="lid-group">
-                    <img src="pics/lid.png" alt="Trashcan Lid" class="trash-lid">
+        <section class="card" id="squeak">
+            <h2>Send Chester a squeak</h2>
+            <p>Write to Chester and he will answer you by email.</p>
+            <form id="squeak-form" data-for="member" hidden>
+                <label><span>Your squeak, <span data-user="name"></span></span>
+                    <textarea name="message" maxlength="600" required placeholder="Dear Chester..."></textarea>
+                </label>
+                <div class="row">
+                    <button class="btn red" type="submit">Send a squeak</button>
+                    <span class="soft" id="squeaks-left"></span>
                 </div>
-                <img src="pics/trashcanbase.png" alt="Trashcan Base" class="trash-base">
-                
-                <img src="pics/angrychester.png" alt="Chester Popping Out" class="chester-surprise">
+                <p class="message" role="status"></p>
+                <p class="soft message">Chester is a character written by AI, so please leave out private details.</p>
+            </form>
+            <div data-for="guest" hidden>
+                <p>You need a free account, so he knows where to send his letter.</p>
+                <p class="row"><a class="btn red" href="/account.html#join">Make an account</a> <a href="/account.html">Log in</a></p>
             </div>
-            
-            <p style="text-align: center; font-size: 0.9rem; margin-top: 10px;">
-                <em>"I see you looking at it. Just like Peanut did."</em>
-            </p>
         </section>
 
         <section class="card">
-            <h3>Magical Skills</h3>
-            <div class="badge-container">
-                <span class="stat-badge">Telepathic Chattering</span>
-                <span class="stat-badge">Moonlight Parkour</span>
-                <span class="stat-badge">Nut Appraisal</span>
-                <span class="stat-badge">Fluff Mastery</span>
+            <h2>Squirrel-fies</h2>
+            <div class="gallery" tabindex="0" aria-label="Chester's photos">
+                <figure class="polaroid" style="--r: -3deg">
+                    <img src="pics/squirrel4.jpg" alt="A squirrel close to the camera with a golden retriever behind it" loading="lazy">
+                    <figcaption>RUN! Killer is back! (She tripped.)</figcaption>
+                </figure>
+                <figure class="polaroid" style="--r: 2deg">
+                    <img src="pics/squirrel3.jpg" alt="A squirrel in a dark suit and hat" loading="lazy">
+                    <figcaption>Rest in peace, Peanut. Gone but not forgotten.</figcaption>
+                </figure>
+                <figure class="polaroid" style="--r: -2deg">
+                    <img src="pics/squirrel.jpg" alt="A squirrel at sunset" loading="lazy">
+                    <figcaption>Evening patrol. No sign of Willow. Suspicious.</figcaption>
+                </figure>
+                <figure class="polaroid" style="--r: 3deg">
+                    <img src="pics/squirrel1.jpg" alt="A squirrel in a tree" loading="lazy">
+                    <figcaption>High ground. Always the high ground.</figcaption>
+                </figure>
+                <figure class="polaroid" style="--r: -1deg">
+                    <img src="pics/squirrel2.jpg" alt="A squirrel eating seeds" loading="lazy">
+                    <figcaption>Seeds formerly belonging to Emily.</figcaption>
+                </figure>
             </div>
         </section>
 
-        <section class="card" id="minigame-section">
-            <h3>Acorn Harvest Dash 🏃‍♂️🌰</h3>
-            <div class="game-stats">
-                <span>Score: <span id="game-score">0</span></span>
-                <span>High Score: <span id="high-score">0</span></span>
-            </div>
-            <div class="game-container" id="game-area">
-                <button id="start-game-btn" class="btn-moonlight" onclick="startGame()">Start Game</button>
-                <div id="player-squirrel">🐿️</div>
-            </div>
-            <p style="font-size: 0.8rem; text-align: center; margin-top: 10px;">
-                Click/Tap sides to move or use Arrow Keys!
-            </p>
+        <section class="card" style="text-align: center">
+            <h2>The trash can</h2>
+            <button class="trash" id="trash" type="button" aria-label="Touch the trash can">
+                <img class="base" src="pics/trashcanbase.png" alt="">
+                <img class="angry" src="pics/angrychester.png" alt="">
+                <img class="lid" src="pics/lid.png" alt="">
+            </button>
+            <p>Do not touch it. Peanut touched it. <span class="soft">(It makes a noise.)</span></p>
         </section>
 
-        <section class="card" id="blog-section">
-            <h2 id="blog-title">📰 The Daily Bark</h2>
-            <div id="blog-date" style="font-size: 0.8rem; font-style: italic; margin-bottom: 10px;"></div>
-            <div id="blog-content">
-                <p>Loading today's dispatches from the canopy...</p>
+        <section class="card">
+            <h2>Acorn Harvest Dash</h2>
+            <div class="game-stats"><span>Caught: <span id="game-score">0</span></span><span>Best: <span id="high-score">0</span></span></div>
+            <div id="game-area">
+                <div id="player">🐿️</div>
+                <button class="btn" id="start-game" type="button">Start</button>
             </div>
+            <p class="soft">Move with your mouse or finger, or use the arrow keys. One dropped acorn ends the run.</p>
         </section>
 
         <section class="card" id="daily-squirrel">
-            <h3>The Daily Squirrel 💌</h3>
-            <p>One squirrel photo and one squirrel fact in your inbox every morning.</p>
-            <form class="signup-form" id="signup-form">
-                <input type="email" id="signup-email" placeholder="Your email address" aria-label="Email address" autocomplete="email" maxlength="254" required>
-                <input type="text" class="signup-extra" id="signup-nickname" tabindex="-1" autocomplete="off" aria-hidden="true">
-                <button class="btn-moonlight" type="submit">Send me squirrels</button>
+            <h2>The Daily Squirrel</h2>
+            <p>One squirrel photo and one squirrel fact in your inbox every morning. No account needed.</p>
+            <form id="signup-form">
+                <div class="row">
+                    <input type="email" name="email" placeholder="Your email address" aria-label="Email address" autocomplete="email" maxlength="254" required>
+                    <input class="nickname" name="nickname" tabindex="-1" autocomplete="off" aria-hidden="true">
+                    <button class="btn" type="submit">Send me squirrels</button>
+                </div>
+                <p class="message" role="status"></p>
             </form>
-            <p id="signup-message" role="status" style="margin-bottom: 0;"></p>
-            <p style="font-size: 0.75rem; margin-bottom: 0;">Unsubscribe any time. Your address is kept by our email service, Resend, and not on this website.</p>
+            <p class="soft">Unsubscribe any time. Your address is kept by our email service, Resend, and not on this website.</p>
         </section>
-
-        <section class="card">
-            <h3>The Daily To-Do</h3>
-            <ul class="daily-list" style="list-style-type: '🌰 '; line-height: 1.8; padding-left: 1.5rem;">
-                <li>Polish the Silver Acorn</li>
-                <li>Debate with a Grumpy Owl</li>
-                <li>Mandatory Nap</li>
-            </ul>
-        </section>
-
-        <button class="btn-squeak" onclick="alert('Squeak! Chester is currently busy burying secrets. Check back later!')">SEND A SQUEAK</button>
     </main>
 
     <footer>
-        <p>© 2026 Whispering Woods Library. All nuts reserved. <br> Stay bright and bushy-tailed! </p>
-        <div class="footer-links">
-            <span title="Pinecone Twitter">🌲</span>
-            <span title="Branch Instagram">🌿</span>
-            <span title="Log Facebook">🪵</span>
-        </div>
-        <p style="font-size: 0.7rem; margin-top: 15px;">No squirrels were over-caffeinated in the making of this site.</p>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!</p>
     </footer>
-
-    <script src="script.js"></script>
-    <audio id="crunch-sound" src="audio/pop.mp3" preload="auto"></audio>
 </body>
 </html>
