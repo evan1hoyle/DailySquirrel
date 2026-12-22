@@ -166,7 +166,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == '/api/health':
-            return self.reply(200, ok=True, accounts=accounts.READY)
+            return self.reply(200, ok=True, accounts=accounts.READY,
+                              owner=bool(accounts.READY and accounts.one("SELECT 1 FROM users WHERE role = 'owner' AND contact IS NOT NULL")))
         if self.path == '/api/me':
             user = accounts.READY and accounts.current(self.session())
             return self.reply(200, user={**accounts.public(user), **play.progress(user)} if user else None)

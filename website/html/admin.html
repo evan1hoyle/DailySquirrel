@@ -27,12 +27,12 @@
                 <label>Email addresses (one or more, up to 25)
                     <textarea name="emails" autocomplete="off" required style="min-height: 70px"></textarea>
                 </label>
-                <label class="check"><input type="checkbox" name="daily" checked> Add them to the Daily Squirrel now, with no confirmation email</label>
-                <label class="check"><input type="checkbox" name="account"> Email them an invitation to make an account</label>
-                <button class="btn" type="submit">Sign them up</button>
+                <input type="hidden" name="what" value="daily">
+                <p><button class="btn" type="submit" value="daily">Add to the newsletter</button>
+                <button class="btn red" type="submit" value="account">Email an account invitation</button></p>
                 <p class="message" role="status" style="white-space: pre-line"></p>
             </form>
-            <p class="soft">Only add people who have told you they want it. Every email has an unsubscribe link.</p>
+            <p class="soft">The newsletter is the Daily Squirrel. People are added straight away, with no confirmation email, so only add those who have told you they want it. An invitation is a private link that works for 7 days.</p>
         </section>
 
         <section class="card" data-admin hidden>

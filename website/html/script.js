@@ -23,8 +23,8 @@ async function api(path, body) {
 function onSubmit(form, send) {
     form?.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const button = form.querySelector('[type=submit]'), message = form.querySelector('.message');
-        button.disabled = true;
+        const buttons = form.querySelectorAll('[type=submit]'), message = form.querySelector('.message');
+        buttons.forEach((b) => { b.disabled = true; });
         message.className = 'message';
         message.textContent = 'One moment...';
         try {
@@ -33,7 +33,7 @@ function onSubmit(form, send) {
             message.classList.add('bad');
             message.textContent = error.message;
         }
-        button.disabled = false;
+        buttons.forEach((b) => { b.disabled = false; });
     });
 }
 
@@ -297,11 +297,13 @@ if ($('admin')) {
         document.querySelectorAll('[data-admin]').forEach((e) => { e.hidden = false; });
     }, (error) => { $('admin-status').textContent = error.message; });
 
+    // Two buttons, one form: remember which was pressed.
+    $('admin-signup-form').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $('admin-signup-form').what.value = b.value; }));
     onSubmit($('admin-signup-form'), async (data) => {
-        const { done, problems } = await api('admin/signup', { emails: data.emails, account: data.account === 'on', daily: data.daily === 'on' });
-        $('admin-signup-form').reset();
-        const what = [data.daily && 'added to the Daily Squirrel', data.account && 'invited'].filter(Boolean).join(' and ');
-        return [`${done} ${done === 1 ? 'person' : 'people'} ${what}.`, ...problems].join('\n');
+        const invite = data.what === 'account';
+        const { done, problems } = await api('admin/signup', { emails: data.emails, account: invite, daily: !invite });
+        if (!problems.length) $('admin-signup-form').emails.value = '';
+        return [`${done} ${done === 1 ? 'person' : 'people'} ${invite ? 'invited to make an account' : 'added to the newsletter'}.`, ...problems].join('\n');
     });
     onSubmit($('admin-email-form'), async (data) => {
         const daily = data.to === 'daily', people = picked();
