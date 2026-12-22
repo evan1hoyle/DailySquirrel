@@ -371,6 +371,8 @@ class Handler(BaseHTTPRequestHandler):
         user = accounts.log_in(username, str(body.get('password', '')))
         if not accounts.needs_code(user):
             return {'session': accounts.start_session(user['id'])}
+        if body.get('codes') is not True:  # a page from before login codes, kept by the browser
+            raise Refused('This page is out of date. Please reload it and log in again.', 409)
         if not allow('code:' + user['id'], 10, HOUR) or not allow('code-day:' + user['id'], 20, DAY):
             raise Refused('Too many codes were sent. Please try again later.', 429)
         ticket, code = codes.create(user['id'], accounts.fingerprint(user))
