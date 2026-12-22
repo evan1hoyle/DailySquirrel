@@ -17,6 +17,7 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import accounts
+import play
 import resend_api as resend
 from accounts import Refused
 
@@ -168,7 +169,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, ok=True, accounts=accounts.READY)
         if self.path == '/api/me':
             user = accounts.READY and accounts.current(self.session())
-            return self.reply(200, user=accounts.public(user) if user else None)
+            return self.reply(200, user={**accounts.public(user), **play.progress(user)} if user else None)
+        if self.path == '/api/peanut':
+            return self.reply(200, **(play.acorns(accounts.current(self.session())) if accounts.READY else {'total': 0, 'left_today': False}))
         if self.path == '/api/admin/users':
             try:
                 me = self.admin()
@@ -191,9 +194,9 @@ class Handler(BaseHTTPRequestHandler):
             body = None
         if not isinstance(body, dict):
             return self.reply(400, error='Bad request.')
-        name = self.path.removeprefix('/api/').replace('admin/', 'admin_')
+        name = self.path.removeprefix('/api/').replace('/', '_')
         if name not in ('subscribe', 'confirm', 'register', 'accept', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak',
-                        'admin_role', 'admin_signup', 'admin_email'):
+                        'play_start', 'play_finish', 'peanut_acorn', 'admin_role', 'admin_signup', 'admin_email'):
             return self.reply(404, error='Not found.')
         try:
             if name not in ('subscribe', 'confirm') and not accounts.READY:
@@ -336,7 +339,17 @@ class Handler(BaseHTTPRequestHandler):
     def post_squeak(self, body):
         user = self.user()
         accounts.squeak(user, str(body.get('message', '')))
-        return {'user': accounts.public(user)}
+        return {'user': accounts.public(user), 'earned': play.award(user, play.SQUEAK_XP)}
+
+    def post_play_start(self, body):
+        play.start(self.user(), str(body.get('game', '')))
+
+    def post_play_finish(self, body):
+        user = self.user()
+        return {**play.finish(user, str(body.get('game', '')), body.get('score')), 'user': play.progress(user)}
+
+    def post_peanut_acorn(self, body):
+        return play.leave_acorn(self.user())
 
 
 if __name__ == '__main__':
@@ -345,5 +358,5 @@ if __name__ == '__main__':
     if missing:
         sys.exit('Missing or too short: ' + ', '.join(missing))
     if accounts.READY:
-        accounts.start()
+        accounts.start(play.SCHEMA)
     ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()

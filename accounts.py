@@ -31,7 +31,8 @@ READY = bool(STATE)
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pw TEXT NOT NULL,
-  contact TEXT UNIQUE, created INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'user');
+  contact TEXT UNIQUE, created INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'user',
+  xp INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS squeaks (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, message TEXT NOT NULL,
   created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL DEFAULT 0);
@@ -353,11 +354,13 @@ def work():
                 run('UPDATE squeaks SET tries = ?, next_try = ? WHERE id = ?', tries, int(time.time()) + 60 * 4 ** (tries - 1), row['id'])
 
 
-def start():
+def start(more_tables=''):
     connection = db()
     connection.execute('PRAGMA journal_mode = WAL')
-    connection.executescript(SCHEMA)
-    if 'role' not in [c['name'] for c in connection.execute('PRAGMA table_info(users)')]:
-        connection.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+    connection.executescript(SCHEMA + more_tables)
+    columns = [c['name'] for c in connection.execute('PRAGMA table_info(users)')]
+    for name, kind in (('role', "TEXT NOT NULL DEFAULT 'user'"), ('xp', 'INTEGER NOT NULL DEFAULT 0')):
+        if name not in columns:
+            connection.execute(f'ALTER TABLE users ADD COLUMN {name} {kind}')
     connection.close()
     threading.Thread(target=work, daemon=True).start()

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>In memoriam: Peanut</title>
+    <meta name="description" content="In loving memory of Peanut, friend of Chester Acornson.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/games.html">Games</a><a href="/peanut.html" aria-current=page>Peanut</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
+    <header>
+        <p>In memoriam</p>
+        <h1>Peanut</h1>
+        <p><em>Friend. Snack enthusiast. Gone too soon.</em></p>
+    </header>
+
+    <main class="main-content">
+        <section class="card memorial">
+            <div class="grave" aria-hidden="true"><span>🕯️</span><img src="pics/trashcanbase.png" alt=""><span>🕯️</span></div>
+            <p class="acorn-row" id="acorn-row" aria-hidden="true"></p>
+            <p><strong id="acorn-total">0</strong> <span id="acorn-word">acorns</span> left for Peanut</p>
+            <div data-for="member" hidden>
+                <button class="btn" id="leave-acorn" type="button">Leave an acorn</button>
+            </div>
+            <p data-for="guest" hidden><a href="/account.html">Log in</a> to leave an acorn for him.</p>
+            <p class="message" id="acorn-message" role="status"></p>
+        </section>
+
+        <section class="card">
+            <h2>Who he was</h2>
+            <p>Peanut was the best squirrel I ever knew, and the worst soldier. He laughed during ambushes. He shared his acorns with squirrels he had just met. He once slept through an entire hawk.</p>
+            <p>I gave a great many speeches in those days. Peanut heard all of them. He never agreed with a single one, and he never missed one either.</p>
+        </section>
+
+        <section class="card">
+            <h2>What happened</h2>
+            <p>There was a snack in the trash can by the driveway. There was always a snack in the trash can. Emily had left the lid loose, and Peanut said he would only be a moment.</p>
+            <p>The lid closed. I was on the oak. I have measured the distance many times since, and I have never found a way to make it shorter.</p>
+            <blockquote>"Back in a second. Save my spot." <br>I am still saving it.</blockquote>
+        </section>
+
+        <section class="card">
+            <h2>How we remember him</h2>
+            <ul>
+                <li>Every Tuesday, one acorn goes on the windowsill. Nobody eats it. This has been tested.</li>
+                <li>His spot on the third branch stays empty.</li>
+                <li>When something is funny, we laugh first and check for dogs second. He would have insisted.</li>
+                <li>We do not go in the trash can.</li>
+            </ul>
+        </section>
+
+        <section class="card" style="text-align: center">
+            <figure class="polaroid portrait" style="--r: -2deg">
+                <img src="pics/squirrel3.jpg" alt="Chester in a dark suit and hat" loading="lazy">
+                <figcaption>Chester, at the service.</figcaption>
+            </figure>
+        </section>
+
+        <div id="peanut-posts" class="post-list"></div>
+    </main>
+    <footer>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!<br><a href="/resume.html">Chester's resume</a></p>
+    </footer>
+</body>
+</html>

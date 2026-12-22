@@ -10,7 +10,7 @@
     <script src="script.js" defer></script>
 </head>
 <body>
-    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/resume.html">Resume</a><a href="/account.html" aria-current=page>Account</a><button id="moon-btn" type="button">🌙</button></nav>
+    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/games.html">Games</a><a href="/peanut.html">Peanut</a><a href="/account.html" aria-current=page>Account</a><button id="moon-btn" type="button">🌙</button></nav>
     <header>
         <h1>Your account</h1>
         <p><em>For friends of the attic</em></p>
@@ -103,6 +103,10 @@
         <section class="card" data-panel="home" hidden>
             <h2>Hello, <span data-user="name"></span></h2>
             <p>You are logged in as <strong data-user="username"></strong>.</p>
+            <h3>Level <span data-user="level"></span>: <span data-user="title"></span></h3>
+            <div class="xp-bar"><div class="xp-fill"></div></div>
+            <p class="soft"><span class="xp-text"></span></p>
+            <p id="best-scores" hidden></p>
             <p class="row"><a class="btn red" href="/#squeak">Send a squeak</a> <a class="btn" id="admin-link" href="/admin.html" hidden>Admin</a> <button class="link" type="button" id="logout">Log out</button></p>
             <details>
                 <summary>Delete my account</summary>
@@ -119,7 +123,7 @@
     </main>
 
     <footer>
-        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!</p>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!<br><a href="/resume.html">Chester's resume</a></p>
     </footer>
 </body>
 </html>

@@ -163,14 +163,41 @@ blockquote { margin: 1rem 0; padding-left: 12px; border-left: 3px solid var(--re
 @keyframes shake { 25% { transform: translate(-3px, 1px); } 50% { transform: translate(3px, -1px); } 75% { transform: translate(-2px, -2px); } }
 .fury .main-content { animation: shake .15s 5; }
 
-/* Game */
+/* Games */
 .game-stats { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; }
-#game-area { position: relative; height: 300px; overflow: hidden; border: 2px solid var(--green); border-radius: 15px; background: linear-gradient(#a8e6cf, #dcedc1); touch-action: none; user-select: none; }
-.moonlight #game-area { background: linear-gradient(#2c3e50, #0b1016); }
-#player, .nut { position: absolute; top: 0; left: 0; line-height: 1; will-change: transform; }
-#player { font-size: 2.5rem; }
-.nut { font-size: 1.5rem; }
-#start-game { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; }
+.arena { position: relative; height: 300px; overflow: hidden; border: 2px solid var(--green); border-radius: 15px; background: linear-gradient(#a8e6cf, #dcedc1); touch-action: none; user-select: none; -webkit-user-select: none; }
+.arena.short { height: 220px; border-bottom-width: 14px; touch-action: manipulation; }
+.moonlight .arena { background: linear-gradient(#2c3e50, #0b1016); }
+.thing { position: absolute; top: 0; left: 0; font-size: 1.6rem; line-height: 1; will-change: transform; }
+.thing.hero { font-size: 2.5rem; }
+.thing.killer, .thing.willow { font-size: 2.3rem; }
+.thing.willow { filter: grayscale(1) brightness(.55); }
+.moonlight .thing.willow { filter: grayscale(1) brightness(1.5); }
+.arena .start { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: 2; }
+.feeder { display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center; }
+.emily { align-self: start; margin-top: 36px; font-size: 4rem; line-height: 1; }
+.feeder .start { margin-bottom: 52px; }
+.warning { position: absolute; top: 8px; margin: 0; font-weight: bold; }
+.feeder-hero { font-size: 2.5rem; line-height: 1; }
+.feeder.busy .feeder-hero { animation: shake .2s infinite; }
+.feeder.seen { background: #a83232; color: #fff; }
+.grab { width: 100%; margin-top: 12px; padding: 18px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.memory button { aspect-ratio: 1; padding: 0; border: 2px solid var(--tan); border-radius: 14px; background: var(--green); font-size: clamp(1.6rem, 8vw, 2.6rem); line-height: 1; cursor: pointer; }
+.memory button.up { background: var(--bg); cursor: default; }
+.memory button.found { opacity: .55; }
+.result { margin-top: 12px; font-weight: bold; }
+.xp-bar { height: 16px; overflow: hidden; border: 2px solid var(--green); border-radius: 10px; background: var(--bg); }
+.xp-fill { width: 0; height: 100%; background: var(--green); transition: width .6s; }
+
+/* Memorial */
+.memorial { text-align: center; }
+.grave { display: flex; justify-content: center; align-items: flex-end; gap: 18px; font-size: 2.2rem; line-height: 1; }
+.grave img { width: 110px; }
+.acorn-row { min-height: 1.6em; margin: 10px 0; font-size: 1.3rem; line-height: 1.2; }
+.portrait { display: inline-block; width: 240px; }
+.portrait img { height: 200px; }
+.post-list { display: grid; gap: 1.6rem; }
 
 /* Falling leaves */
 .leaf { position: fixed; top: -40px; z-index: 5; padding: 0; border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; animation: fall linear forwards; }
@@ -179,6 +206,7 @@ blockquote { margin: 1rem 0; padding-left: 12px; border-left: 3px solid var(--re
 footer { margin-top: 1.5rem; padding: 1.5rem 1rem 2rem; border-top: 2px dashed var(--tan); color: var(--soft); font-size: .9rem; text-align: center; }
 
 @media (max-width: 420px) { .top-bar a, .top-bar button { padding: 8px; font-size: .85rem; } }
+@media (max-width: 350px) { .top-bar { gap: 0; padding-inline: 2px; } .top-bar a, .top-bar button { padding: 8px 5px; font-size: .8rem; } }
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     .leaf { display: none; }

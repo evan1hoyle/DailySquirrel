@@ -1,0 +1,269 @@
+// The games. Each one calls begin() at the start and end() with the score; XP is counted on the server.
+const random = (low, high) => low + Math.random() * (high - low);
+
+let level; // the latest known, across all the games
+
+function setUp(id) {
+    const card = $(id), part = (name) => card.querySelector('.' + name);
+    const game = { id, card, part, arena: part('arena'), start: part('start'), playing: false, score: 0 };
+    let best = Number(store.get('chester-best-' + id)) || 0, started;
+    part('best').textContent = best;
+    whoami().then((user) => {
+        if (user) part('best').textContent = best = user.best[id] || 0;
+    });
+    game.add = (points) => { game.score += points; part('score').textContent = Math.floor(game.score); };
+    game.begin = () => {
+        game.playing = true;
+        game.score = 0;
+        game.add(0);
+        game.start.hidden = true;
+        part('result').textContent = '';
+        started = whoami().then((user) => user && api('play/start', { game: id }));
+        started.catch(() => {});
+    };
+    game.end = async (words) => {
+        game.playing = false;
+        const score = Math.floor(game.score), record = score > best, result = part('result');
+        game.start.textContent = 'Play again';
+        game.start.hidden = false;
+        if (record) part('best').textContent = best = score;
+        const summary = `${words}${record ? ' New best!' : ''}`;
+        result.textContent = summary;
+        const user = await whoami();
+        if (!user) {
+            store.set('chester-best-' + id, best);
+            return;
+        }
+        try {
+            await started;
+            const { earned, user: now } = await api('play/finish', { game: id, score });
+            showUser({ ...user, ...now });
+            result.textContent = `${summary} ${earned ? `+${earned} XP` : score ? 'You have earned all the XP you can today.' : ''}`;
+            if (now.level > (level ?? user.level)) result.textContent += ` You are now level ${now.level}: ${now.title}!`;
+            level = now.level;
+        } catch (error) {
+            result.textContent = `${summary} XP was not saved: ${error.message}`;
+        }
+    };
+    // Calls step(seconds, now) every frame until the game ends.
+    game.loop = (step) => {
+        let last = performance.now();
+        const frame = (now) => {
+            if (!game.playing) return;
+            const seconds = Math.min((now - last) / 1000, 0.05);
+            last = now;
+            step(seconds, now);
+            requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+    };
+    game.thing = (text, name = '') => {
+        const element = document.createElement('div');
+        element.className = 'thing ' + name;
+        element.textContent = text;
+        game.arena.append(element);
+        return element;
+    };
+    return game;
+}
+const move = (element, x, y, flip = false) => { element.style.transform = `translate(${x}px, ${y}px)${flip ? ' scaleX(-1)' : ''}`; };
+
+// ---- Fence Run ----
+{
+    const game = setUp('fence'), hero = game.part('hero'), killer = game.part('killer');
+    const HERO_X = 90, ground = () => game.arena.clientHeight - 40;
+    let height, speed, things, next, time, falling;
+    const rest = () => { move(hero, HERO_X, ground(), true); move(killer, 8, ground() + 4, true); };
+    rest();
+    const jump = () => { if (game.playing && height === 0) falling = -600; };
+    game.start.addEventListener('click', () => {
+        things?.forEach((t) => t.element.remove());
+        height = falling = time = 0;
+        things = [];
+        next = 1;
+        game.begin();
+        game.loop((seconds) => {
+            time += seconds;
+            speed = Math.min(230 + time * 5, 480);
+            if (falling || height) {
+                height = Math.max(0, height - falling * seconds);
+                falling = height ? falling + 1800 * seconds : 0;
+            }
+            move(hero, HERO_X, ground() - height, true);
+            move(killer, 8 + 6 * Math.sin(time * 3), ground() + 4 - Math.abs(Math.sin(time * 9)) * 8, true);
+            if (time > next) {
+                const willow = game.score > 3 && Math.random() < 0.3;
+                things.push({ element: game.thing(willow ? '🐕' : ['🪵', '🪨', '🪴'][Math.floor(Math.random() * 3)], willow ? 'willow' : ''), x: game.arena.clientWidth + 10, willow });
+                next = time + random(1.15, 2);
+            }
+            for (const thing of [...things]) {
+                thing.x -= speed * (thing.willow ? 1.25 : 1) * seconds;
+                move(thing.element, thing.x, ground() + (thing.willow ? 4 : 13));
+                if (Math.abs(thing.x - HERO_X - 4) < 24 && height < 24) {
+                    return game.end(thing.willow ? `Willow was waiting. You cleared ${game.score}.` : `You tripped, and Killer licked you. You cleared ${game.score}.`);
+                }
+                if (thing.x < HERO_X - 34) {
+                    if (!thing.counted) { thing.counted = true; game.add(1); }
+                    if (thing.x < -40) { thing.element.remove(); things = things.filter((t) => t !== thing); }
+                }
+            }
+        });
+    });
+    game.arena.addEventListener('pointerdown', jump);
+    addEventListener('keydown', (event) => {
+        if (!game.playing || (event.code !== 'Space' && event.key !== 'ArrowUp')) return;
+        event.preventDefault();
+        jump();
+    });
+    addEventListener('resize', () => { if (!game.playing) rest(); });
+}
+
+// ---- Feeder Raid ----
+{
+    const game = setUp('feeder'), grab = game.part('grab'), emily = game.part('emily'), warning = game.part('warning');
+    let holding = false, state, since, until, time;
+    const SCENES = { away: ['🏠', ''], near: ['👣', 'Footsteps...'], watching: ['👧', 'Emily is looking!'] };
+    const enter = (name, seconds) => {
+        state = name;
+        since = time;
+        until = time + seconds;
+        [emily.textContent, warning.textContent] = SCENES[name];
+    };
+    const hold = (on) => { holding = on && game.playing; game.arena.classList.toggle('busy', holding); };
+    const over = (words, seen) => {
+        hold(false);
+        grab.disabled = true;
+        game.arena.classList.toggle('seen', seen);
+        game.end(words);
+    };
+    game.start.addEventListener('click', () => {
+        time = 0;
+        game.arena.classList.remove('seen');
+        grab.disabled = false;
+        game.begin();
+        enter('away', random(1.5, 3));
+        game.loop((seconds) => {
+            time += seconds;
+            if (holding && state !== 'watching') game.add(5 * seconds);
+            // A short grace period, because nobody can let go instantly.
+            if (holding && state === 'watching' && time > since + 0.3) {
+                return over(`"Hey! Shoo!" You got away with ${Math.floor(game.score)} seeds.`, true);
+            }
+            if (time >= 45) return over(`A perfect raid: ${Math.floor(game.score)} seeds.`, false);
+            if (time < until) return;
+            if (state === 'away') enter('near', random(0.5, 1));
+            else if (state === 'near') {
+                // Sometimes it is nothing.
+                if (Math.random() < 0.2) enter('away', random(0.8, 2));
+                else enter('watching', random(0.9, 1.9));
+            } else enter('away', random(1, 3.2));
+        });
+    });
+    grab.addEventListener('pointerdown', (event) => { grab.setPointerCapture(event.pointerId); hold(true); });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) grab.addEventListener(name, () => hold(false));
+    grab.addEventListener('contextmenu', (event) => event.preventDefault());
+    addEventListener('keydown', (event) => { if (game.playing && event.code === 'Space') { event.preventDefault(); hold(true); } });
+    addEventListener('keyup', (event) => { if (event.code === 'Space') hold(false); });
+    addEventListener('blur', () => hold(false));
+}
+
+// ---- Acorn Harvest Dash ----
+{
+    const game = setUp('harvest'), { arena } = game, hero = game.part('hero'), keys = new Set();
+    const width = () => arena.clientWidth, height = () => arena.clientHeight;
+    let nuts = [], x, target, next;
+    const place = () => move(hero, x - 20, height() - 52);
+    const centre = () => { x = target = width() / 2; place(); };
+    centre();
+    addEventListener('resize', () => { if (!game.playing) centre(); });
+    game.start.addEventListener('click', () => {
+        centre();
+        next = 0;
+        game.begin();
+        game.loop((seconds, now) => {
+            target += 420 * seconds * (keys.has('ArrowRight') - keys.has('ArrowLeft'));
+            target = Math.max(20, Math.min(width() - 20, target));
+            x += (target - x) * Math.min(1, 14 * seconds);
+            place();
+            if (now >= next) {
+                nuts.push({ element: game.thing('🌰', 'nut'), x: random(16, width() - 16), y: -30 });
+                next = now + Math.max(450, 1100 - game.score * 20);
+            }
+            for (const nut of [...nuts]) {
+                nut.y += (150 + game.score * 4) * seconds;
+                move(nut.element, nut.x - 12, nut.y);
+                if (nut.y > height() - 70 && nut.y < height() - 25 && Math.abs(nut.x - x) < 34) {
+                    nut.element.remove();
+                    nuts = nuts.filter((n) => n !== nut);
+                    game.add(1);
+                    addAcorn();
+                } else if (nut.y > height()) {
+                    nuts.forEach((n) => n.element.remove());
+                    nuts = [];
+                    keys.clear();
+                    return game.end(`You caught ${game.score}.`);
+                }
+            }
+        });
+    });
+    const aim = (event) => { if (game.playing) target = event.clientX - arena.getBoundingClientRect().left; };
+    arena.addEventListener('pointerdown', aim);
+    arena.addEventListener('pointermove', aim);
+    addEventListener('keydown', (event) => {
+        if (!game.playing || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        keys.add(event.key);
+    });
+    addEventListener('keyup', (event) => keys.delete(event.key));
+}
+
+// ---- Where Did I Bury It? ----
+{
+    const game = setUp('memory'), board = game.part('memory');
+    const NAMES = { '🌰': 'acorn', '🍄': 'mushroom', '🌻': 'sunflower', '🍂': 'leaf', '🪶': 'feather', '🥜': 'nut' };
+    let open = [], found;
+    const cover = (card) => { card.textContent = ''; card.className = ''; card.setAttribute('aria-label', 'Buried spot'); };
+    const deal = () => {
+        const kinds = Object.keys(NAMES).flatMap((k) => [k, k]);
+        for (let i = kinds.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+        }
+        board.replaceChildren(...kinds.map((kind) => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            cover(card);
+            card.disabled = !game.playing;
+            card.addEventListener('click', () => turn(card, kind));
+            return card;
+        }));
+    };
+    function turn(card, kind) {
+        if (!game.playing || card.classList.contains('up') || open.length === 2) return;
+        card.textContent = kind;
+        card.className = 'up';
+        card.setAttribute('aria-label', NAMES[kind]);
+        open.push({ card, kind });
+        if (open.length < 2) return;
+        if (open[0].kind === open[1].kind) {
+            open.forEach((o) => o.card.classList.add('found'));
+            open = [];
+            if (++found === 6) game.end(`Everything found, with ${game.score} points.`);
+            return;
+        }
+        game.add(-Math.min(5, game.score - 10));
+        const wrong = open;
+        setTimeout(() => {
+            wrong.forEach((o) => cover(o.card));
+            if (open === wrong) open = [];
+        }, 750);
+    }
+    game.start.addEventListener('click', () => {
+        found = 0;
+        open = [];
+        game.begin();
+        game.add(100);
+        deal();
+    });
+    deal();
+}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Games: Chester Acornson</title>
+    <meta name="description" content="Squirrel games: outrun Killer, dodge Willow, raid the feeder and find your acorns.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
+    <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
+    <script src="games.js" defer></script>
+</head>
+<body>
+    <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/games.html" aria-current=page>Games</a><a href="/peanut.html">Peanut</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
+    <header>
+        <h1>Training Grounds</h1>
+        <p><em>No squirrel is born ready</em></p>
+    </header>
+
+    <main class="main-content">
+        <section class="card rank" aria-label="Your rank">
+            <div data-for="member" hidden>
+                <h2>Level <span data-user="level"></span>: <span data-user="title"></span></h2>
+                <div class="xp-bar"><div class="xp-fill"></div></div>
+                <p class="soft"><span class="xp-text"></span></p>
+            </div>
+            <p data-for="guest" hidden>You can play without an account, but XP and best scores are only saved if you have one. <a href="/account.html#join">Make an account</a> or <a href="/account.html">log in</a>.</p>
+        </section>
+
+        <section class="card game" id="fence">
+            <h2>Fence Run</h2>
+            <p>Killer is behind you, and she is too slow to matter. What's in front of you is the problem. Willow is in front of you.</p>
+            <div class="game-stats"><span>Cleared: <span class="score">0</span></span><span>Best: <span class="best">0</span></span></div>
+            <div class="arena short"><div class="thing killer">🦮</div><div class="thing hero">🐿️</div><button class="btn start" type="button">Run</button></div>
+            <p class="message result" role="status"></p>
+            <p class="soft">Tap, click or press Space to jump.</p>
+        </section>
+
+        <section class="card game" id="feeder">
+            <h2>Feeder Raid</h2>
+            <p>Hold the button to take seeds. Let go when you hear footsteps. If Emily sees you, it's over.</p>
+            <div class="game-stats"><span>Seeds: <span class="score">0</span></span><span>Best: <span class="best">0</span></span></div>
+            <div class="arena short feeder"><div class="emily" role="status">🏠</div><p class="warning"></p><div class="feeder-hero">🐿️</div><button class="btn start" type="button">Start the raid</button></div>
+            <button class="btn red grab" type="button" disabled>Hold to grab seeds</button>
+            <p class="message result" role="status"></p>
+            <p class="soft">Hold the button, or hold Space. A raid lasts 45 seconds.</p>
+        </section>
+
+        <section class="card game" id="harvest">
+            <h2>Acorn Harvest Dash</h2>
+            <p>Catch every acorn before it lands. One dropped acorn ends the run.</p>
+            <div class="game-stats"><span>Caught: <span class="score">0</span></span><span>Best: <span class="best">0</span></span></div>
+            <div class="arena"><div class="thing hero">🐿️</div><button class="btn start" type="button">Start</button></div>
+            <p class="message result" role="status"></p>
+            <p class="soft">Move with your mouse or finger, or use the arrow keys.</p>
+        </section>
+
+        <section class="card game" id="memory">
+            <h2>Where Did I Bury It?</h2>
+            <p>Chester hid six pairs of things and forgot where. Find them with as few mistakes as you can.</p>
+            <div class="game-stats"><span>Score: <span class="score">0</span></span><span>Best: <span class="best">0</span></span></div>
+            <div class="memory"></div>
+            <button class="btn start" type="button">Start digging</button>
+            <p class="message result" role="status"></p>
+            <p class="soft">You start with 100 points and lose 5 for each wrong pair.</p>
+        </section>
+    </main>
+    <footer>
+        <p>© 2026 Chester Acornson. All nuts reserved.<br>Stay bright and bushy-tailed!<br><a href="/resume.html">Chester's resume</a></p>
+    </footer>
+</body>
+</html>
