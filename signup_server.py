@@ -176,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/admin/users':
             try:
                 me = self.admin()
-                return self.reply(200, users=accounts.everyone(), owner=me['role'] == 'owner')
+                return self.reply(200, users=play.people(), owner=me['role'] == 'owner')
             except Refused as e:
                 return self.reply(e.status, error=str(e))
         self.reply(404, error='Not found.')

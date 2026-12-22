@@ -232,7 +232,7 @@ def delete(user, password):
 
 # ---- admin ----
 def everyone():
-    return [{'username': u['username'], 'name': u['name'], 'role': u['role'], 'joined': u['created'],
+    return [{'id': u['id'], 'username': u['username'], 'name': u['name'], 'role': u['role'], 'joined': u['created'],
              'confirmed': bool(u['contact']), 'squeaks': u['squeaks']} for u in
             run('SELECT users.*, (SELECT count(*) FROM squeaks WHERE user = users.id) AS squeaks FROM users ORDER BY created DESC')]
 
