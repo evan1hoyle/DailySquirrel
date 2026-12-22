@@ -256,6 +256,7 @@ class Handler(BaseHTTPRequestHandler):
         guard.check_email(email)
         guard.human(body)
         self.limit('ip', 5)
+        guard.google(body)
         # Same answer either way, so the form does not reveal anything about an address.
         if link_allowed(email):
             send_link(email, 'confirm.html', make_token('confirm', email), 'Confirm your Daily Squirrel 🐿️',
@@ -286,6 +287,7 @@ class Handler(BaseHTTPRequestHandler):
         self.limit('register', 3)
         if accounts.waiting() >= MAX_WAITING:
             raise Refused('Sign-ups are paused for today. Please try again tomorrow.', 503)
+        guard.google(body)
         user = accounts.register(str(body.get('username', '')), str(body.get('name', '')), str(body.get('password', '')))
         try:
             if link_allowed(email):
