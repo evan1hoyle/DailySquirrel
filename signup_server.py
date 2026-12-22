@@ -197,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, error='Bad request.')
         name = self.path.removeprefix('/api/').replace('/', '_')
         if name not in ('subscribe', 'confirm', 'register', 'accept', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak',
-                        'play_start', 'play_finish', 'peanut_acorn', 'admin_role', 'admin_signup', 'admin_email'):
+                        'play_start', 'play_finish', 'peanut_acorn', 'admin_role', 'admin_delete', 'admin_signup', 'admin_email'):
             return self.reply(404, error='Not found.')
         try:
             if name not in ('subscribe', 'confirm') and not accounts.READY:
@@ -267,6 +267,11 @@ class Handler(BaseHTTPRequestHandler):
         me, username, admin = self.admin(), str(body.get('username', '')), body.get('admin') is True
         accounts.set_admin(me, username, admin)
         print(f'{me["username"]} {"made" if admin else "removed"} admin: {username}', file=sys.stderr, flush=True)
+
+    def post_admin_delete(self, body):
+        me, username = self.admin(), str(body.get('username', ''))
+        accounts.delete_other(me, username)
+        print(f'{me["username"]} deleted {username}', file=sys.stderr, flush=True)
 
     def post_admin_signup(self, body):
         """Add people to the daily email straight away, invite them to make an account, or both."""
