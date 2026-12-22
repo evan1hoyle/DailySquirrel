@@ -17,6 +17,19 @@ To add someone by hand, add them as a contact in the
 Resend's free plan covers 1,000 contacts and 100 single emails (such as confirmations) a day.
 The sign-up service stops at 80 confirmations a day.
 
+## The daily blog
+
+`update_blog.py` writes Chester's post with Gemini after 8 am Eastern. It runs every hour from the
+`deploy` user's crontab and does nothing once that day's post exists, so failed attempts are retried.
+
+These are kept on the server and not in git, so back them up:
+
+- `website/html/blog_archive.json`: all the posts
+- `lore.txt`: the background story Gemini follows; edit it to steer the plot
+- `~/.config/chester-blog.env`: `GEMINI_API_KEY`
+
+The log is `~/chester-blog.log`.
+
 ## Server setup
 
 1. Add `chesteracornson.com` at <https://resend.com/domains>, create the DNS records it shows,
