@@ -17,6 +17,7 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import accounts
+import guard
 import play
 import resend_api as resend
 import visits
@@ -28,7 +29,9 @@ LINK_HOURS = 24
 HOUR, DAY = 3600, 86400
 INVITE_HOURS = 7 * 24
 # Resend's free plan allows 100 single emails a day. Chester's replies use up to 30 and admins up to 25.
-MAX_LINKS_PER_DAY = 40
+MAX_LINKS_PER_DAY = 25          # for forms anyone can send
+MAX_TRUSTED_LINKS_PER_DAY = 15  # invitations and password resets, so a flood of sign-ups cannot use them up
+MAX_WAITING = 60  # accounts that have not confirmed their email yet
 COOKIE = 'chester'
 EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
@@ -84,11 +87,11 @@ def send_link(to, page, token, subject, heading, words, button, hours=LINK_HOURS
 <p style="font-size:.85em;color:#777">{end}</p></div>'''})
 
 
-def link_allowed(who):
+def link_allowed(who, trusted=False):
     """Whether this person may be sent another link today. False means: say nothing and send nothing."""
     if not allow('to:' + who, 3, DAY):
         return False
-    if not allow('all', MAX_LINKS_PER_DAY, DAY):
+    if not (allow('trusted', MAX_TRUSTED_LINKS_PER_DAY, DAY) if trusted else allow('all', MAX_LINKS_PER_DAY, DAY)):
         raise Refused('The mail squirrels are worn out today. Please try again tomorrow.', 503)
     return True
 
@@ -129,6 +132,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Length', str(len(data)))
         if session is not None:
             age = accounts.SESSION_DAYS * DAY if session else 0
@@ -138,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def ip(self):
         # Caddy sets this header itself, so the last entry is the real visitor.
-        return self.headers.get('X-Forwarded-For', self.client_address[0]).split(',')[-1].strip()
+        return guard.network(self.headers.get('X-Forwarded-For', self.client_address[0]).split(',')[-1].strip())
 
     def limit(self, what, times):
         if not allow(f'{what}:{self.ip()}', times, HOUR):
@@ -165,10 +169,35 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused('Only admins can do that.', 403)
         return user
 
+    def too_many(self):
+        if allow(f'any:{self.ip()}', 600, 60):
+            return False
+        self.close_connection = True
+        self.reply(429, error='Too many requests. Please wait a minute.')
+        return True
+
+    def read_body(self, length):
+        """Read it all within 10 seconds, so slow senders cannot tie the server up."""
+        body, end = b'', time.monotonic() + 10
+        while len(body) < length:
+            self.connection.settimeout(max(.1, end - time.monotonic()))
+            part = self.rfile.read1(length - len(body))
+            if not part:
+                break
+            body += part
+            if time.monotonic() > end:
+                raise TimeoutError
+        self.connection.settimeout(self.timeout)
+        return body
+
     def do_GET(self):
+        if self.too_many():
+            return
         if self.path == '/api/health':
             return self.reply(200, ok=True, accounts=accounts.READY,
                               owner=bool(accounts.READY and accounts.one("SELECT 1 FROM users WHERE role = 'owner' AND contact IS NOT NULL")))
+        if self.path == '/api/challenge':
+            return self.reply(200, **guard.challenge())
         if self.path == '/api/me':
             user = accounts.READY and accounts.current(self.session())
             return self.reply(200, user={**accounts.public(user), **play.progress(user)} if user else None)
@@ -185,6 +214,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, error='Not found.')
 
     def do_POST(self):
+        if self.too_many():
+            return
         try:
             length = int(self.headers.get('Content-Length', ''))
         except ValueError:
@@ -193,8 +224,8 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 <= length <= 32768 or self.headers.get_content_type() != 'application/json':
             return self.reply(400, error='Bad request.')
         try:
-            body = json.loads(self.rfile.read(length))
-        except ValueError:
+            body = json.loads(self.read_body(length))
+        except (ValueError, RecursionError):
             body = None
         if not isinstance(body, dict):
             return self.reply(400, error='Bad request.')
@@ -222,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
         email = clean_email(body)
         if body.get('nickname'):  # hidden field that only bots fill in
             return
+        guard.check_email(email)
+        guard.human(body)
         self.limit('ip', 5)
         # Same answer either way, so the form does not reveal anything about an address.
         if link_allowed(email):
@@ -246,7 +279,13 @@ class Handler(BaseHTTPRequestHandler):
         email = clean_email(body)
         if body.get('nickname'):
             return
-        self.limit('register', 5)
+        guard.check_email(email)
+        if guard.RESERVED.fullmatch(str(body.get('username', '')).strip()):
+            raise Refused('That username is taken.', 409)
+        guard.human(body)
+        self.limit('register', 3)
+        if accounts.waiting() >= MAX_WAITING:
+            raise Refused('Sign-ups are paused for today. Please try again tomorrow.', 503)
         user = accounts.register(str(body.get('username', '')), str(body.get('name', '')), str(body.get('password', '')))
         try:
             if link_allowed(email):
@@ -306,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
         return {'done': done, 'problems': problems}
 
     def invite(self, me, email):
-        if not link_allowed(email):
+        if not link_allowed(email, trusted=True):
             raise Refused('They have already been sent 3 emails today.', 429)
         send_link(email, 'account.html', 'invite=' + make_token('invite', email, INVITE_HOURS), 'Chester Acornson invites you to the Hollow 🐿️',
                   'You are invited', f'{me["name"]} invited you to make an account and write to Chester, a squirrel with opinions.',
@@ -321,8 +360,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_login(self, body):
         username = str(body.get('username', ''))
+        name = username.strip().lower()[:40]
         self.limit('login', 20)
-        if not allow('login-user:' + username.strip().lower(), 10, HOUR):
+        # Per account from one network, and a high limit per account, so nobody can easily lock someone else out.
+        if not allow(f'login:{self.ip()}:{name}', 10, HOUR) or not allow('login-user:' + name, 100, HOUR):
             raise Refused('Too many tries. Please wait an hour.', 429)
         return {'session': accounts.log_in(username, str(body.get('password', '')))}
 
@@ -333,7 +374,7 @@ class Handler(BaseHTTPRequestHandler):
     def post_forgot(self, body):
         self.limit('forgot', 5)
         user = accounts.one('SELECT * FROM users WHERE username = ? AND contact IS NOT NULL', str(body.get('username', '')).strip().lower())
-        if user and link_allowed('reset:' + user['id']):
+        if user and link_allowed('reset:' + user['id'], trusted=True):
             send_link(accounts.address(user), 'account.html', 'reset=' + make_token('reset', f'{user["id"]}|{accounts.fingerprint(user)}'),
                       'Reset your password 🐿️', 'Forgot where you buried it?', 'Choose a new password for your account.', 'Reset my password')
 
@@ -356,7 +397,10 @@ class Handler(BaseHTTPRequestHandler):
         return {'user': accounts.public(user), 'earned': play.award(user, play.SQUEAK_XP)}
 
     def post_play_start(self, body):
-        play.start(self.user(), str(body.get('game', '')))
+        user = self.user()
+        if not allow('play:' + user['id'], 300, DAY):
+            raise Refused('That is a lot of games for one day. Chester needs a nap; come back tomorrow.', 429)
+        play.start(user, str(body.get('game', '')))
 
     def post_play_finish(self, body):
         user = self.user()
@@ -373,4 +417,5 @@ if __name__ == '__main__':
         sys.exit('Missing or too short: ' + ', '.join(missing))
     if accounts.READY:
         accounts.start(play.SCHEMA)
+    ThreadingHTTPServer.request_queue_size = 128  # the default of 5 makes visitors wait during a burst
     ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()
