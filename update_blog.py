@@ -9,13 +9,16 @@ kept on the server and out of git, because the deploy script stops if tracked fi
 """
 import json
 import random
+import os
 import sys
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import chester
 
 MAX_POSTS = 365
+RETRY_WAITS = [int(s) for s in os.environ.get('BLOG_RETRY_WAITS', '30,90,240').split(',')]  # seconds
 # Each post follows one thread, and a thread is not reused until three others have had a turn.
 THREADS = {
     'killer': 'Killer chases Chester and fails. Show the chase and exactly how she goes wrong.',
@@ -55,6 +58,17 @@ You are writing one entry in your public diary.
     return {'date': f'{when:%B %d, %Y}', 'title': post['title'], 'content': post['content'], 'thread': thread}
 
 
+def write_with_retries(when, earlier):
+    """Gemini is sometimes too busy for a minute or two, and the daily email is waiting for this entry."""
+    for wait in RETRY_WAITS:
+        try:
+            return write_post(when, earlier)
+        except chester.GeminiError as e:
+            print(f'{e}; trying again in {wait} seconds.', file=sys.stderr, flush=True)
+            time.sleep(wait)
+    return write_post(when, earlier)
+
+
 def save(archive):
     archive.sort(key=lambda p: day(p['date']), reverse=True)
     temporary = chester.ARCHIVE.with_name(chester.ARCHIVE.name + '.tmp')
@@ -73,7 +87,7 @@ def main():
         sys.exit(__doc__)
     if when > now or any(p['date'] == f'{when:%B %d, %Y}' for p in archive) or (when is now and now.hour < 8):
         return
-    archive.append(write_post(when, [p for p in archive if day(p['date']) < when]))
+    archive.append(write_with_retries(when, [p for p in archive if day(p['date']) < when]))
     save(archive)
     print(f'{now:%F %H:%M} Posted {when:%F}.')
 

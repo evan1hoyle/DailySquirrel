@@ -8,7 +8,7 @@ squirrel photo and fact.
 - The site's form calls `signup_server.py`, which emails a confirmation link through
   [Resend](https://resend.com). Only after someone confirms is their address added to the
   "Daily Squirrel" segment in Resend.
-- `sender.py` runs at 8 am Eastern and asks Resend to send that day's email to the segment.
+- `sender.py` runs at 8 am Eastern, waits up to 15 minutes for that day's diary entry to include, and asks Resend to send that day's email to the segment.
   Resend handles unsubscribes.
 - Subscriber addresses are kept only in Resend. The server does not write them to files or logs.
 

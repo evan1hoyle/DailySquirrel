@@ -197,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
         # Same answer either way, so the form does not reveal anything about an address.
         if link_allowed(email):
             send_link(email, 'confirm.html', make_token('confirm', email), 'Confirm your Daily Squirrel 🐿️',
-                      'One quick squeak...', 'Someone (hopefully you) asked Chester for a daily squirrel photo and fact.', 'Yes, send me squirrels')
+                      'One quick squeak...', 'Someone (hopefully you) asked Chester for a daily squirrel photo, a fact and his diary.', 'Yes, send me squirrels')
 
     def post_confirm(self, body):
         self.limit('confirm', 20)
