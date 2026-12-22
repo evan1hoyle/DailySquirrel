@@ -362,5 +362,8 @@ def start(more_tables=''):
     for name, kind in (('role', "TEXT NOT NULL DEFAULT 'user'"), ('xp', 'INTEGER NOT NULL DEFAULT 0')):
         if name not in columns:
             connection.execute(f'ALTER TABLE users ADD COLUMN {name} {kind}')
+    # The owner's username is reserved, so a confirmed account with it was made by the owner before that.
+    connection.execute("UPDATE users SET role = 'owner' WHERE username = ? AND contact IS NOT NULL", (OWNER,))
+    connection.commit()
     connection.close()
     threading.Thread(target=work, daemon=True).start()
