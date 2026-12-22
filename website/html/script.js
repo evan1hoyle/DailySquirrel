@@ -63,14 +63,15 @@ function postCard(post) {
     return article;
 }
 async function showBlog() {
-    const latest = $('latest-post'), all = $('all-posts');
-    if (!latest && !all) return;
+    const latest = $('latest-post'), all = $('all-posts'), peanut = $('peanut-posts');
+    if (!latest && !all && !peanut) return;
     try {
         const posts = await (await fetch('blog_archive.json', { cache: 'no-cache' })).json();
         if (latest) latest.replaceChildren(...postCard(posts[0]).children);
         if (all) all.replaceChildren(...posts.map(postCard));
+        if (peanut) peanut.replaceChildren(...posts.filter((p) => p.thread === 'peanut').slice(0, 3).map(postCard));
     } catch {
-        (latest || all).textContent = 'Chester is still sharpening his pencil. Check back soon.';
+        if (latest || all) (latest || all).textContent = 'Chester is still sharpening his pencil. Check back soon.';
     }
 }
 showBlog();
@@ -127,79 +128,6 @@ if (trash) {
     });
 }
 
-// ---- Acorn Harvest Dash ----
-const area = $('game-area');
-if (area) {
-    const player = $('player'), startButton = $('start-game'), keys = new Set();
-    let best = Number(store.get('chester-best')) || 0, playing = false, nuts = [], score, x, target, last, nextNut;
-    $('high-score').textContent = best;
-    const width = () => area.clientWidth, height = () => area.clientHeight;
-    const place = () => { player.style.transform = `translate(${x - 20}px, ${height() - 52}px)`; };
-    const centre = () => { x = target = width() / 2; place(); };
-    centre();
-    addEventListener('resize', () => { if (!playing) centre(); });
-
-    function frame(now) {
-        if (!playing) return;
-        const seconds = Math.min((now - last) / 1000, 0.05);
-        last = now;
-        if (keys.has('ArrowLeft')) target -= 420 * seconds;
-        if (keys.has('ArrowRight')) target += 420 * seconds;
-        target = Math.max(20, Math.min(width() - 20, target));
-        x += (target - x) * Math.min(1, 14 * seconds);
-        place();
-        if (now >= nextNut) {
-            const element = document.createElement('div');
-            element.className = 'nut';
-            element.textContent = '🌰';
-            area.append(element);
-            nuts.push({ element, x: 16 + Math.random() * (width() - 32), y: -30 });
-            nextNut = now + Math.max(450, 1100 - score * 20);
-        }
-        for (const nut of [...nuts]) {
-            nut.y += (150 + score * 4) * seconds;
-            nut.element.style.transform = `translate(${nut.x - 12}px, ${nut.y}px)`;
-            if (nut.y > height() - 70 && nut.y < height() - 25 && Math.abs(nut.x - x) < 34) {
-                nut.element.remove();
-                nuts = nuts.filter((n) => n !== nut);
-                $('game-score').textContent = ++score;
-                addAcorn();
-            } else if (nut.y > height()) {
-                return stop();
-            }
-        }
-        requestAnimationFrame(frame);
-    }
-    function stop() {
-        playing = false;
-        keys.clear();
-        nuts.forEach((n) => n.element.remove());
-        nuts = [];
-        if (score > best) store.set('chester-best', best = score);
-        $('high-score').textContent = best;
-        startButton.textContent = `Play again (you caught ${score})`;
-        startButton.hidden = false;
-    }
-    startButton.addEventListener('click', () => {
-        playing = true;
-        score = 0;
-        $('game-score').textContent = 0;
-        startButton.hidden = true;
-        centre();
-        last = nextNut = performance.now();
-        requestAnimationFrame(frame);
-    });
-    const aim = (event) => { if (playing) target = event.clientX - area.getBoundingClientRect().left; };
-    area.addEventListener('pointerdown', aim);
-    area.addEventListener('pointermove', aim);
-    addEventListener('keydown', (event) => {
-        if (!playing || !event.key.startsWith('Arrow')) return;
-        event.preventDefault();
-        keys.add(event.key);
-    });
-    addEventListener('keyup', (event) => keys.delete(event.key));
-}
-
 // ---- Daily email ----
 onSubmit($('signup-form'), async (data) => {
     await api('subscribe', data);
@@ -208,34 +136,79 @@ onSubmit($('signup-form'), async (data) => {
 });
 
 // ---- Accounts ----
+const GAME_NAMES = { fence: 'Fence Run', feeder: 'Feeder Raid', harvest: 'Acorn Harvest Dash', memory: 'Where Did I Bury It?' };
+function showProgress(user) {
+    document.querySelectorAll('.xp-fill').forEach((e) => { e.style.width = 100 * user.level_xp / user.level_size + '%'; });
+    document.querySelectorAll('.xp-text').forEach((e) => { e.textContent = `${user.xp} XP in total. ${user.level_size - user.level_xp} more to level ${user.level + 1}.`; });
+    const best = Object.entries(user.best).map(([game, score]) => `${GAME_NAMES[game]}: ${score}`);
+    if ($('best-scores')) {
+        $('best-scores').hidden = !best.length;
+        $('best-scores').textContent = 'Best scores: ' + best.join(', ');
+    }
+}
+// Who is logged in, asked once per page.
+let asked;
+const whoami = () => (asked ||= api('me').then((result) => result.user, () => null));
+
 function showUser(user) {
     document.querySelectorAll('[data-for]').forEach((e) => { e.hidden = (e.dataset.for === 'member') !== Boolean(user); });
     if (!user) return;
+    if ($('admin-link')) $('admin-link').hidden = !user.admin;
     document.querySelectorAll('[data-user]').forEach((e) => { e.textContent = user[e.dataset.user]; });
-    if ($('squeaks-left')) $('squeaks-left').textContent = user.squeaks_left === 1 ? '1 squeak left today' : `${user.squeaks_left} squeaks left today`;
+    if (user.level) showProgress(user);
+    if ('squeaks_left' in user && $('squeaks-left')) $('squeaks-left').textContent = user.squeaks_left === 1 ? '1 squeak left today' : `${user.squeaks_left} squeaks left today`;
 }
 if (document.querySelector('[data-for]')) {
-    api('me').then((result) => showUser(result.user), () => showUser(null));
+    whoami().then(showUser);
 }
 
 onSubmit($('squeak-form'), async (data) => {
     const result = await api('squeak', data);
     $('squeak-form').reset();
     showUser(result.user);
-    return 'Squeak delivered! Chester is writing back. Look for his letter in your inbox in a few minutes.';
+    return `Squeak delivered!${result.earned ? ` +${result.earned} XP.` : ''} Chester is writing back. Look for his letter in your inbox in a few minutes.`;
 });
+
+// ---- Peanut's memorial ----
+if ($('leave-acorn')) {
+    const showAcorns = ({ total, left_today: done }) => {
+        $('acorn-total').textContent = total;
+        $('acorn-word').textContent = total === 1 ? 'acorn' : 'acorns';
+        $('acorn-row').textContent = '🌰'.repeat(Math.min(total, 24));
+        $('leave-acorn').disabled = done;
+        $('leave-acorn').textContent = done ? 'You left one today' : 'Leave an acorn';
+    };
+    api('peanut').then(showAcorns, () => {});
+    $('leave-acorn').addEventListener('click', async () => {
+        $('leave-acorn').disabled = true;
+        try {
+            showAcorns(await api('peanut/acorn', {}));
+            $('acorn-message').textContent = 'Chester saw. Thank you.';
+        } catch (error) {
+            $('acorn-message').textContent = error.message;
+            $('leave-acorn').disabled = false;
+        }
+    });
+}
 
 // ---- Account page ----
 const panels = document.querySelectorAll('[data-panel]');
 if (panels.length) {
     const resetToken = location.hash.startsWith('#reset=') ? location.hash.slice(7) : '';
-    if (resetToken) history.replaceState(null, '', location.pathname);
+    const invite = location.hash.match(/^#(invite|owner)=(.+)$/);
+    if (resetToken || invite) history.replaceState(null, '', location.pathname);
     const show = (name) => panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
     document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => show(b.dataset.show)));
     const fromHash = () => (location.hash === '#join' ? 'join' : 'login');
-    show(resetToken ? 'reset' : fromHash());
+    show(resetToken ? 'reset' : invite ? 'accept' : fromHash());
+    if (invite?.[1] === 'owner') {
+        const form = $('accept-form');
+        form.username.value = 'evan1hoyle';
+        form.username.readOnly = true;
+        $('accept-email').hidden = form.email.disabled = false;
+    }
     addEventListener('hashchange', () => show(fromHash()));
-    if (!resetToken) api('me').then((result) => { if (result.user) { showUser(result.user); show('home'); } }, () => {});
+    if (!resetToken && !invite) whoami().then((user) => { if (user) { showUser(user); show('home'); } });
 
     onSubmit($('login-form'), async (data) => {
         await api('login', data);
@@ -245,6 +218,10 @@ if (panels.length) {
         await api('register', { ...data, daily: data.daily === 'on' });
         $('join-form').reset();
         return 'Almost there! Check your inbox and use the link to confirm your account.';
+    });
+    onSubmit($('accept-form'), async (data) => {
+        await api('accept', { ...data, token: invite?.[2] });
+        location.href = invite[1] === 'owner' ? '/admin.html' : '/#squeak';
     });
     onSubmit($('forgot-form'), async (data) => {
         await api('forgot', data);
@@ -262,6 +239,78 @@ if (panels.length) {
     $('logout').addEventListener('click', async () => {
         await api('logout', {}).catch(() => {});
         location.href = '/';
+    });
+}
+
+// ---- Admin page ----
+if ($('admin')) {
+    const list = $('people');
+    const boxes = () => [...list.querySelectorAll('input:not(:disabled)')];
+    const picked = () => boxes().filter((b) => b.checked).map((b) => b.value);
+    const count = () => { $('picked').textContent = picked().length; };
+    list.addEventListener('change', count);
+    $('pick-all').addEventListener('change', (e) => { boxes().forEach((b) => { b.checked = e.target.checked; }); count(); });
+
+    function personRow(person, owner) {
+        const row = document.createElement('li'), label = document.createElement('label'), box = document.createElement('input');
+        const text = document.createElement('span'), name = document.createElement('strong'), details = document.createElement('span');
+        box.type = 'checkbox';
+        box.value = person.username;
+        box.disabled = !person.confirmed;
+        name.textContent = person.username;
+        details.className = 'soft';
+        details.textContent = ` ${person.name}, joined ${new Date(person.joined * 1000).toLocaleDateString()}, ` +
+            (person.confirmed ? `squeaks: ${person.squeaks}` : 'not confirmed yet') + (person.role === 'user' ? '' : `, ${person.role}`);
+        text.append(name, details);
+        label.append(box, text);
+        row.append(label);
+        if (person.confirmed && (person.role === 'user' || (person.role === 'admin' && owner))) {
+            const button = document.createElement('button'), promote = person.role === 'user';
+            button.type = 'button';
+            button.className = 'link';
+            button.textContent = promote ? 'Make admin' : 'Remove admin';
+            button.addEventListener('click', async () => {
+                if (!confirm(promote ? `Make ${person.username} an admin? They will be able to see everyone, send emails and add admins.` : `Remove ${person.username} as an admin?`)) return;
+                button.disabled = true;
+                try {
+                    await api('admin/role', { username: person.username, admin: promote });
+                    $('people-message').textContent = promote ? `${person.username} is now an admin.` : `${person.username} is no longer an admin.`;
+                    await load();
+                } catch (error) {
+                    $('people-message').textContent = error.message;
+                    button.disabled = false;
+                }
+            });
+            row.append(button);
+        }
+        return row;
+    }
+    async function load() {
+        const { users, owner } = await api('admin/users');
+        list.replaceChildren(...users.map((u) => personRow(u, owner)));
+        $('people-count').textContent = `(${users.length})`;
+        $('pick-all').checked = false;
+        count();
+    }
+    load().then(() => {
+        $('admin-status').hidden = true;
+        document.querySelectorAll('[data-admin]').forEach((e) => { e.hidden = false; });
+    }, (error) => { $('admin-status').textContent = error.message; });
+
+    onSubmit($('admin-signup-form'), async (data) => {
+        const { done, problems } = await api('admin/signup', { emails: data.emails, account: data.account === 'on', daily: data.daily === 'on' });
+        $('admin-signup-form').reset();
+        const what = [data.daily && 'added to the Daily Squirrel', data.account && 'invited'].filter(Boolean).join(' and ');
+        return [`${done} ${done === 1 ? 'person' : 'people'} ${what}.`, ...problems].join('\n');
+    });
+    onSubmit($('admin-email-form'), async (data) => {
+        const daily = data.to === 'daily', people = picked();
+        if (!daily && !people.length) throw new Error('Choose at least one person in the list above.');
+        if (!confirm(daily ? 'Send this to everyone on the Daily Squirrel list?' : `Send this to ${people.length} ${people.length === 1 ? 'person' : 'people'}?`)) return 'Not sent.';
+        const result = await api('admin/email', { to: daily ? 'daily' : people, subject: data.subject, message: data.message });
+        if (result.failed.length) return `Sent to ${result.sent}. It did not reach: ${result.failed.join(', ')}.`;
+        $('admin-email-form').reset();
+        return daily ? 'On its way to the Daily Squirrel list.' : `Sent to ${result.sent}.`;
     });
 }
 

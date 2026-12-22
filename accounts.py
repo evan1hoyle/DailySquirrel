@@ -23,16 +23,20 @@ import resend_api as resend
 DAY = 86400
 SESSION_DAYS = 30
 SQUEAKS_PER_DAY, ALL_SQUEAKS_PER_DAY, SQUEAK_LENGTH = 3, 30, 600
+ADMIN_EMAILS_PER_DAY = 25  # single emails to account holders; the daily list does not count
+OWNER = os.environ.get('OWNER_USERNAME', 'evan1hoyle')  # reserved; claimed with the link from setup/install.sh
 USERNAME = re.compile(r'[a-z0-9_.-]{3,20}')
 STATE = os.environ.get('STATE_DIRECTORY', '')
 READY = bool(STATE)
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pw TEXT NOT NULL,
-  contact TEXT UNIQUE, created INTEGER NOT NULL);
+  contact TEXT UNIQUE, created INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'user',
+  xp INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS squeaks (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, message TEXT NOT NULL,
   created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS admin_emails (sent INTEGER NOT NULL);
 '''
 
 
@@ -93,7 +97,7 @@ def check_password(password):
 
 
 # ---- accounts ----
-def register(username, name, password):
+def register(username, name, password, role='user'):
     """Create an account that cannot log in until its email is confirmed. Returns its ID."""
     username, name = username.strip().lower(), ' '.join(name.split())
     if not USERNAME.fullmatch(username):
@@ -102,11 +106,12 @@ def register(username, name, password):
         raise Refused('Please enter your name, using letters only.')
     check_password(password)
     run('DELETE FROM users WHERE contact IS NULL AND created < ?', int(time.time()) - DAY)  # never confirmed
-    if one('SELECT 1 FROM users WHERE username = ?', username):
+    if (username == OWNER and role != 'owner') or one('SELECT 1 FROM users WHERE username = ?', username):
         raise Refused('That username is taken.', 409)
     user = secrets.token_hex(8)
     try:
-        run('INSERT INTO users (id, username, name, pw, created) VALUES (?, ?, ?, ?, ?)', user, username, name, hash_password(password), int(time.time()))
+        run('INSERT INTO users (id, username, name, pw, created, role) VALUES (?, ?, ?, ?, ?, ?)',
+            user, username, name, hash_password(password), int(time.time()), role)
     except sqlite3.IntegrityError:
         raise Refused('That username is taken.', 409) from None
     return user
@@ -134,6 +139,29 @@ def activate(user, email, subscribe):
     if subscribe:
         resend.call('PATCH', f'/contacts/{contact}', {'unsubscribed': False})
         resend.call('POST', f'/contacts/{contact}/segments/{resend.SEGMENT_ID}')
+
+
+def accept(username, name, password, email, subscribe, role='user'):
+    """Create a ready-to-use account from an invitation, which already proves the email. Returns a session."""
+    user = register(username, name, password, role)
+    try:
+        activate(user, email, subscribe)
+    except Exception:
+        run('DELETE FROM users WHERE id = ?', user)
+        raise
+    return start_session(user)
+
+
+def promote_owner(password):
+    """If the owner's username was registered before it was reserved, upgrade it. Returns a session, or None."""
+    user = one('SELECT * FROM users WHERE username = ? AND contact IS NOT NULL', OWNER)
+    if not user:
+        run('DELETE FROM users WHERE username = ?', OWNER)  # never confirmed, so free the name
+        return None
+    if not password_ok(password, user['pw']):
+        raise Refused(f'{OWNER} already has an account. Enter the password you chose for it.', 403)
+    run("UPDATE users SET role = 'owner' WHERE id = ?", user['id'])
+    return start_session(user['id'])
 
 
 def _token_hash(token):
@@ -168,7 +196,11 @@ def current(token):
 
 def public(user):
     sent = one('SELECT count(*) AS n FROM squeaks WHERE user = ? AND created > ?', user['id'], int(time.time()) - DAY)['n']
-    return {'username': user['username'], 'name': user['name'], 'squeaks_left': max(0, SQUEAKS_PER_DAY - sent)}
+    return {'username': user['username'], 'name': user['name'], 'admin': is_admin(user), 'squeaks_left': max(0, SQUEAKS_PER_DAY - sent)}
+
+
+def is_admin(user):
+    return user['role'] in ('admin', 'owner')
 
 
 def address(user):
@@ -196,6 +228,74 @@ def delete(user, password):
     if not lists:  # keep the contact if they still get the daily email
         resend.call('DELETE', f'/contacts/{user["contact"]}')
     run('DELETE FROM users WHERE id = ?', user['id'])
+
+
+# ---- admin ----
+def everyone():
+    return [{'username': u['username'], 'name': u['name'], 'role': u['role'], 'joined': u['created'],
+             'confirmed': bool(u['contact']), 'squeaks': u['squeaks']} for u in
+            run('SELECT users.*, (SELECT count(*) FROM squeaks WHERE user = users.id) AS squeaks FROM users ORDER BY created DESC')]
+
+
+def set_admin(by, username, admin):
+    user = one('SELECT * FROM users WHERE username = ?', username)
+    if not user:
+        raise Refused('There is no such user.', 404)
+    if user['role'] == 'owner':
+        raise Refused("The owner's role cannot be changed.", 403)
+    if not admin and by['role'] != 'owner':
+        raise Refused('Only the owner can remove an admin.', 403)
+    if admin and not user['contact']:
+        raise Refused('They have to confirm their email first.')
+    run('UPDATE users SET role = ? WHERE id = ?', 'admin' if admin else 'user', user['id'])
+
+
+def add_to_daily(email):
+    """Put someone on the daily list, unless they were on it and unsubscribed."""
+    contact = resend.find_contact(email)
+    if contact:  # checked first, because adding again must not undo an unsubscribe
+        on_list = any(s['id'] == resend.SEGMENT_ID for s in resend.call('GET', f'/contacts/{contact}/segments').get('data', []))
+        if on_list:
+            if resend.call('GET', f'/contacts/{contact}').get('unsubscribed'):
+                raise Refused('They unsubscribed from the Daily Squirrel. They can rejoin with the form on the home page.', 409)
+            return
+        resend.call('PATCH', f'/contacts/{contact}', {'unsubscribed': False})
+        resend.call('POST', f'/contacts/{contact}/segments/{resend.SEGMENT_ID}')
+    else:
+        resend.call('POST', '/contacts', {'email': email, 'unsubscribed': False, 'segments': [{'id': resend.SEGMENT_ID}]})
+
+
+def write_to(usernames, everyone_daily, subject, message):
+    """Send an admin's email to chosen account holders, or to the daily list. Returns (sent, failed usernames)."""
+    subject, message = ' '.join(subject.split()), message.strip()
+    if not subject or len(subject) > 120 or not message or len(message) > 5000:
+        raise Refused('Write a subject (up to 120 characters) and a message (up to 5,000).')
+    def content(why, link=''):
+        body = html.escape(message).replace('\n', '<br>')
+        return {'from': resend.MAIL_FROM, 'subject': subject, 'text': f'{message}\n\n{why}{" " + link if link else ""}',
+                'html': f'''<div style="font-family:Arial,sans-serif;color:#333;max-width:520px;line-height:1.6"><p>{body}</p>
+<p style="margin-top:24px;font-size:.75em;color:#888">{why}{f' <a href="{link}" style="color:#888">Unsubscribe</a>' if link else ''}</p></div>'''}
+    if everyone_daily:
+        # Resend fills in anything between triple braces, so only the unsubscribe link may use them.
+        subject, message = (t.replace('{{{', '{').replace('}}}', '}') for t in (subject, message))
+        resend.call('POST', '/broadcasts', {'segment_id': resend.SEGMENT_ID, 'name': subject, 'send': True, **content(
+            'You get this because you signed up for the Daily Squirrel.', '{{{RESEND_UNSUBSCRIBE_URL}}}')})
+        return None, []
+    people = [u for u in (one('SELECT * FROM users WHERE username = ? AND contact IS NOT NULL', n) for n in dict.fromkeys(usernames)) if u]
+    if not people:
+        raise Refused('Choose at least one person with a confirmed account.')
+    now = int(time.time())
+    left = ADMIN_EMAILS_PER_DAY - one('SELECT count(*) AS n FROM admin_emails WHERE sent > ?', now - DAY)['n']
+    if len(people) > left:
+        raise Refused(f'Only {max(0, left)} more emails to account holders can go out today.', 429)
+    failed = []
+    for person in people:
+        try:
+            resend.call('POST', '/emails', {'to': [address(person)], **content(f'You get this because you have an account at {resend.SITE_URL}.')})
+            run('INSERT INTO admin_emails VALUES (?)', now)
+        except (resend.ResendError, OSError):
+            failed.append(person['username'])
+    return len(people) - len(failed), failed
 
 
 # ---- squeaks ----
@@ -254,9 +354,13 @@ def work():
                 run('UPDATE squeaks SET tries = ?, next_try = ? WHERE id = ?', tries, int(time.time()) + 60 * 4 ** (tries - 1), row['id'])
 
 
-def start():
+def start(more_tables=''):
     connection = db()
     connection.execute('PRAGMA journal_mode = WAL')
-    connection.executescript(SCHEMA)
+    connection.executescript(SCHEMA + more_tables)
+    columns = [c['name'] for c in connection.execute('PRAGMA table_info(users)')]
+    for name, kind in (('role', "TEXT NOT NULL DEFAULT 'user'"), ('xp', 'INTEGER NOT NULL DEFAULT 0')):
+        if name not in columns:
+            connection.execute(f'ALTER TABLE users ADD COLUMN {name} {kind}')
     connection.close()
     threading.Thread(target=work, daemon=True).start()

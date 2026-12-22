@@ -65,4 +65,8 @@ if [[ -t 0 ]]; then
   fi
 fi
 systemctl list-timers squirrel-daily.timer --no-pager | head -2
+echo
+echo "To make your admin account, open this private link within 24 hours (it does nothing once that account exists):"
+(set -a; . "$ENV_FILE"; set +a; cd .. && python3 -c 'import signup_server as s; print(s.resend.SITE_URL + "/account.html#owner=" + s.make_token("owner", "owner"))')
+echo
 echo "INSTALLED"

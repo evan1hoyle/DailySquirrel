@@ -35,8 +35,22 @@ a "squeak". `accounts.py` has Gemini write a reply from the lore and recent entr
 - The server stores the username, name, a scrambled password and a Resend contact ID. The email address is only
   in Resend. Account holders get the daily email only if they ask for it.
 - A squeak's text is erased once it is answered. If Gemini or Resend is down, it is retried for several hours.
-- Limits: 3 squeaks a day per person and 30 in total, and 60 confirmation or reset emails a day. Together these stay
-  under Resend's free limit of 100 single emails a day.
+- Limits: 3 squeaks a day per person and 30 in total, 40 confirmation, invitation or reset emails, and 25 emails from
+  admins to account holders. Together these stay under Resend's free limit of 100 single emails a day.
+
+## Games, XP and Peanut
+
+`website/html/games.js` has the games and `play.py` keeps the score. Account holders earn XP from games (up to 100 a
+game), squeaks (25) and leaving Peanut a daily acorn (10), with a limit of 600 XP a day. Scores are reported by the
+browser, so the server refuses any that are faster than real play, but a determined cheat could still fake modest ones.
+
+## Admins
+
+Admins get an [admin page](https://chesteracornson.com/admin.html) to see everyone, add people to the
+daily email without a confirmation, invite people to make accounts, make other admins, and email chosen people or the whole daily list. Only the owner can remove an admin.
+
+The username `evan1hoyle` is reserved for the owner. `setup/install.sh` prints a private link for claiming it; run the
+script again if the link has expired.
 
 ## Not in git, so back these up
 

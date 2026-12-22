@@ -17,6 +17,7 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import accounts
+import play
 import resend_api as resend
 from accounts import Refused
 
@@ -24,8 +25,9 @@ PORT = int(os.environ.get('PORT', '4100'))
 SECRET = os.environ.get('SIGNUP_SECRET', '').encode()
 LINK_HOURS = 24
 HOUR, DAY = 3600, 86400
-# Resend's free plan allows 100 single emails a day. Chester's replies use up to 30 of them.
-MAX_LINKS_PER_DAY = 60
+INVITE_HOURS = 7 * 24
+# Resend's free plan allows 100 single emails a day. Chester's replies use up to 30 and admins up to 25.
+MAX_LINKS_PER_DAY = 40
 COOKIE = 'chester'
 EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
@@ -50,8 +52,8 @@ def sign(kind, data):
     return base64.urlsafe_b64encode(hmac.digest(SECRET, kind.encode() + b':' + data, hashlib.sha256)).decode().rstrip('=')
 
 
-def make_token(kind, value):
-    data = base64.urlsafe_b64encode(f'{int(time.time()) + LINK_HOURS * HOUR}|{value}'.encode()).rstrip(b'=')
+def make_token(kind, value, hours=LINK_HOURS):
+    data = base64.urlsafe_b64encode(f'{int(time.time()) + hours * HOUR}|{value}'.encode()).rstrip(b'=')
     return f'{data.decode()}.{sign(kind, data)}'
 
 
@@ -67,10 +69,11 @@ def read_token(kind, token):
         return None
 
 
-def send_link(to, page, token, subject, heading, words, button):
+def send_link(to, page, token, subject, heading, words, button, hours=LINK_HOURS):
     # The token sits after the # so browsers never send it to the web server or its logs.
     link = f'{resend.SITE_URL}/{page}#{token}'
-    end = f'The link works for {LINK_HOURS} hours. If you did not ask for this, ignore this email.'
+    lasts = f'{hours // 24} days' if hours > 48 else f'{hours} hours'
+    end = f'The link works for {lasts}. If you did not ask for this, ignore this email.'
     resend.call('POST', '/emails', {
         'from': resend.MAIL_FROM, 'to': [to], 'subject': subject,
         'text': f'{heading}\n\n{words}\n{link}\n\n{end}',
@@ -153,12 +156,28 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused('Please log in first.', 401)
         return user
 
+    def admin(self):
+        if not accounts.READY:
+            raise Refused('Accounts are not open yet. Please try again soon.', 503)
+        user = self.user()
+        if not accounts.is_admin(user):
+            raise Refused('Only admins can do that.', 403)
+        return user
+
     def do_GET(self):
         if self.path == '/api/health':
             return self.reply(200, ok=True, accounts=accounts.READY)
         if self.path == '/api/me':
             user = accounts.READY and accounts.current(self.session())
-            return self.reply(200, user=accounts.public(user) if user else None)
+            return self.reply(200, user={**accounts.public(user), **play.progress(user)} if user else None)
+        if self.path == '/api/peanut':
+            return self.reply(200, **(play.acorns(accounts.current(self.session())) if accounts.READY else {'total': 0, 'left_today': False}))
+        if self.path == '/api/admin/users':
+            try:
+                me = self.admin()
+                return self.reply(200, users=accounts.everyone(), owner=me['role'] == 'owner')
+            except Refused as e:
+                return self.reply(e.status, error=str(e))
         self.reply(404, error='Not found.')
 
     def do_POST(self):
@@ -167,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             length = -1
         # Requiring JSON stops other websites from submitting these forms from a visitor's browser.
-        if not 0 <= length <= 8192 or self.headers.get_content_type() != 'application/json':
+        if not 0 <= length <= 32768 or self.headers.get_content_type() != 'application/json':
             return self.reply(400, error='Bad request.')
         try:
             body = json.loads(self.rfile.read(length))
@@ -175,8 +194,9 @@ class Handler(BaseHTTPRequestHandler):
             body = None
         if not isinstance(body, dict):
             return self.reply(400, error='Bad request.')
-        name = self.path.removeprefix('/api/')
-        if name not in ('subscribe', 'confirm', 'register', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak'):
+        name = self.path.removeprefix('/api/').replace('/', '_')
+        if name not in ('subscribe', 'confirm', 'register', 'accept', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak',
+                        'play_start', 'play_finish', 'peanut_acorn', 'admin_role', 'admin_signup', 'admin_email'):
             return self.reply(404, error='Not found.')
         try:
             if name not in ('subscribe', 'confirm') and not accounts.READY:
@@ -228,6 +248,63 @@ class Handler(BaseHTTPRequestHandler):
             accounts.run('DELETE FROM users WHERE id = ?', user)  # so the username can be used again
             raise
 
+    def post_accept(self, body):
+        """Make an account from an admin's invitation, or claim the owner account."""
+        self.limit('accept', 10)
+        token, details = str(body.get('token', '')), [str(body.get(k, '')) for k in ('username', 'name', 'password')]
+        if read_token('owner', token):
+            if accounts.one("SELECT 1 FROM users WHERE role = 'owner'"):
+                raise Refused('The owner account already exists. Log in instead.', 409)
+            session = accounts.promote_owner(details[2])
+            return {'session': session or accounts.accept(accounts.OWNER, *details[1:], clean_email(body), False, 'owner')}
+        value = read_token('invite', token)
+        if not value:
+            raise Refused('This invitation has expired or is incomplete. Please ask for a new one.')
+        return {'session': accounts.accept(*details, value, False)}
+
+    def post_admin_role(self, body):
+        me, username, admin = self.admin(), str(body.get('username', '')), body.get('admin') is True
+        accounts.set_admin(me, username, admin)
+        print(f'{me["username"]} {"made" if admin else "removed"} admin: {username}', file=sys.stderr, flush=True)
+
+    def post_admin_signup(self, body):
+        """Add people to the daily email straight away, invite them to make an account, or both."""
+        me, daily, account = self.admin(), body.get('daily') is True, body.get('account') is True
+        emails = list(dict.fromkeys(e for e in re.split(r'[\s,;]+', str(body.get('emails', '')).lower()) if e))
+        if not daily and not account:
+            raise Refused('Choose at least one thing to sign them up for.')
+        if not 1 <= len(emails) <= 25:
+            raise Refused('Enter between 1 and 25 email addresses.')
+        done, problems = 0, []
+        for email in emails:
+            try:
+                clean_email({'email': email})
+                if daily:
+                    accounts.add_to_daily(email)
+                if account:
+                    self.invite(me, email)
+                done += 1
+            except Refused as e:
+                problems.append(f'{email}: {e}')
+            except (resend.ResendError, OSError):
+                problems.append(f'{email}: could not reach the mail service. Please try again.')
+        print(f'{me["username"]} signed up {done}', file=sys.stderr, flush=True)
+        return {'done': done, 'problems': problems}
+
+    def invite(self, me, email):
+        if not link_allowed(email):
+            raise Refused('They have already been sent 3 emails today.', 429)
+        send_link(email, 'account.html', 'invite=' + make_token('invite', email, INVITE_HOURS), 'Chester Acornson invites you to the Hollow 🐿️',
+                  'You are invited', f'{me["name"]} invited you to make an account and write to Chester, a squirrel with opinions.',
+                  'Make my account', INVITE_HOURS)
+
+    def post_admin_email(self, body):
+        me, to = self.admin(), body.get('to')
+        names = [str(n) for n in to][:200] if isinstance(to, list) else []
+        sent, failed = accounts.write_to(names, to == 'daily', str(body.get('subject', '')), str(body.get('message', '')))
+        print(f'{me["username"]} emailed {"the daily list" if sent is None else f"{sent} account holders"}', file=sys.stderr, flush=True)
+        return {'sent': sent, 'failed': failed}
+
     def post_login(self, body):
         username = str(body.get('username', ''))
         self.limit('login', 20)
@@ -262,7 +339,17 @@ class Handler(BaseHTTPRequestHandler):
     def post_squeak(self, body):
         user = self.user()
         accounts.squeak(user, str(body.get('message', '')))
-        return {'user': accounts.public(user)}
+        return {'user': accounts.public(user), 'earned': play.award(user, play.SQUEAK_XP)}
+
+    def post_play_start(self, body):
+        play.start(self.user(), str(body.get('game', '')))
+
+    def post_play_finish(self, body):
+        user = self.user()
+        return {**play.finish(user, str(body.get('game', '')), body.get('score')), 'user': play.progress(user)}
+
+    def post_peanut_acorn(self, body):
+        return play.leave_acorn(self.user())
 
 
 if __name__ == '__main__':
@@ -271,5 +358,5 @@ if __name__ == '__main__':
     if missing:
         sys.exit('Missing or too short: ' + ', '.join(missing))
     if accounts.READY:
-        accounts.start()
+        accounts.start(play.SCHEMA)
     ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()
