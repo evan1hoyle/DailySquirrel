@@ -49,6 +49,13 @@ browser, so the server refuses any that are faster than real play, but a determi
 Admins get an [admin page](https://chesteracornson.com/admin.html) to see everyone, add people to the
 daily email without a confirmation, invite people to make accounts, make other admins, and email chosen people or the whole daily list. Only the owner can remove an admin.
 
+Admins get a 6-digit code by email each time they log in, once they have a confirmed address. If email is ever broken and no
+admin can get in, run this on the server, log in, then run it again with `unset-environment ADMIN_CODES` to turn codes back on:
+
+```
+sudo systemctl set-environment ADMIN_CODES=off && sudo systemctl restart squirrel-signup
+```
+
 The username `evan1hoyle` is reserved for the owner. `setup/install.sh` prints a private link for claiming it; run the
 script again if the link has expired.
 

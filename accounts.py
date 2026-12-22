@@ -28,12 +28,14 @@ OWNER = os.environ.get('OWNER_USERNAME', 'evan1hoyle')  # reserved; claimed with
 USERNAME = re.compile(r'[a-z0-9_.-]{3,20}')
 STATE = os.environ.get('STATE_DIRECTORY', '')
 READY = bool(STATE)
+CODES = os.environ.get('ADMIN_CODES') != 'off'  # admins also need an emailed code; turn off only to get in when email is broken
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pw TEXT NOT NULL,
   contact TEXT UNIQUE, created INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'user',
   xp INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, expires INTEGER NOT NULL,
+  proof INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS squeaks (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, message TEXT NOT NULL,
   created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS admin_emails (sent INTEGER NOT NULL);
@@ -149,7 +151,7 @@ def accept(username, name, password, email, subscribe, role='user'):
     except Exception:
         run('DELETE FROM users WHERE id = ?', user)
         raise
-    return start_session(user)
+    return start_session(user, role == 'owner')
 
 
 def promote_owner(password):
@@ -161,7 +163,7 @@ def promote_owner(password):
     if not password_ok(password, user['pw']):
         raise Refused(f'{OWNER} already has an account. Enter the password you chose for it.', 403)
     run("UPDATE users SET role = 'owner' WHERE id = ?", user['id'])
-    return start_session(user['id'])
+    return start_session(user['id'], True)
 
 
 def _token_hash(token):
@@ -169,19 +171,20 @@ def _token_hash(token):
 
 
 def log_in(username, password):
+    """Checks the password and returns the account. Admins still need a code before they get a session."""
     row = one('SELECT * FROM users WHERE username = ?', username.strip().lower())
     good = password_ok(password, row['pw'] if row else _DUMMY)  # same work either way
     if not row or not good:
         raise Refused('Wrong username or password.', 401)
     if not row['contact']:
         raise Refused('Please use the link in your confirmation email first.', 403)
-    return start_session(row['id'])
+    return row
 
 
-def start_session(user):
+def start_session(user, proof=False):
     token, now = secrets.token_urlsafe(32), int(time.time())
     run('DELETE FROM sessions WHERE expires < ?', now)
-    run('INSERT INTO sessions VALUES (?, ?, ?)', _token_hash(token), user, now + SESSION_DAYS * DAY)
+    run('INSERT INTO sessions (token, user, expires, proof) VALUES (?, ?, ?, ?)', _token_hash(token), user, now + SESSION_DAYS * DAY, int(proof))
     return token
 
 
@@ -190,8 +193,14 @@ def log_out(token):
 
 
 def current(token):
-    return token and one('SELECT users.* FROM sessions JOIN users ON users.id = sessions.user WHERE token = ? AND expires > ?',
+    user = token and one('SELECT users.*, proof FROM sessions JOIN users ON users.id = sessions.user WHERE token = ? AND expires > ?',
                          _token_hash(token), int(time.time()))
+    # An admin's older login, or one from before they became an admin, does not count.
+    return None if user and needs_code(user) and not user['proof'] else user
+
+
+def needs_code(user):
+    return CODES and is_admin(user)
 
 
 def public(user):
@@ -391,6 +400,8 @@ def start(more_tables=''):
     for name, kind in (('role', "TEXT NOT NULL DEFAULT 'user'"), ('xp', 'INTEGER NOT NULL DEFAULT 0')):
         if name not in columns:
             connection.execute(f'ALTER TABLE users ADD COLUMN {name} {kind}')
+    if 'proof' not in [c['name'] for c in connection.execute('PRAGMA table_info(sessions)')]:
+        connection.execute('ALTER TABLE sessions ADD COLUMN proof INTEGER NOT NULL DEFAULT 0')
     # The owner's username is reserved, so a confirmed account with it was made by the owner before that.
     connection.execute("UPDATE users SET role = 'owner' WHERE username = ? AND contact IS NOT NULL", (OWNER,))
     connection.commit()

@@ -17,6 +17,7 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import accounts
+import codes
 import guard
 import play
 import resend_api as resend
@@ -230,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             return self.reply(400, error='Bad request.')
         name = self.path.removeprefix('/api/').replace('/', '_')
-        if name not in ('visit', 'subscribe', 'confirm', 'register', 'accept', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak',
+        if name not in ('visit', 'subscribe', 'confirm', 'register', 'accept', 'login', 'login_code', 'logout', 'forgot', 'reset', 'delete', 'squeak',
                         'play_start', 'play_finish', 'peanut_acorn', 'admin_role', 'admin_delete', 'admin_signup', 'admin_email'):
             return self.reply(404, error='Not found.')
         try:
@@ -367,7 +368,31 @@ class Handler(BaseHTTPRequestHandler):
         # Per account from one network, and a high limit per account, so nobody can easily lock someone else out.
         if not allow(f'login:{self.ip()}:{name}', 10, HOUR) or not allow('login-user:' + name, 100, HOUR):
             raise Refused('Too many tries. Please wait an hour.', 429)
-        return {'session': accounts.log_in(username, str(body.get('password', '')))}
+        user = accounts.log_in(username, str(body.get('password', '')))
+        if not accounts.needs_code(user):
+            return {'session': accounts.start_session(user['id'])}
+        if not allow('code:' + user['id'], 10, HOUR) or not allow('code-day:' + user['id'], 20, DAY):
+            raise Refused('Too many codes were sent. Please try again later.', 429)
+        ticket, code = codes.create(user['id'], accounts.fingerprint(user))
+        words = f'Your login code is {code}. It works once, for {codes.MINUTES} minutes.'
+        warning = "If you didn't just log in, someone else knows your password. Change it now, and don't share this code with anyone."
+        try:
+            resend.call('POST', '/emails', {
+                'from': resend.MAIL_FROM, 'to': [accounts.address(user)], 'subject': f'{code} is your Chester Acornson login code',
+                'text': f'{words}\n\n{warning}',
+                'html': f'<div style="font-family:Arial,sans-serif;color:#333;max-width:500px"><p>{words}</p><p>{warning}</p></div>'})
+        except (resend.ResendError, OSError) as e:
+            print('login code not sent:', e if isinstance(e, resend.ResendError) else type(e).__name__, file=sys.stderr, flush=True)
+            raise Refused("We couldn't email your login code. Please try again in a few minutes.", 503) from None
+        return {'code': True, 'ticket': ticket}
+
+    def post_login_code(self, body):
+        self.limit('code', 30)
+        user_id, mark = codes.check(body.get('ticket'), body.get('code'))
+        user = accounts.one('SELECT * FROM users WHERE id = ?', user_id)
+        if not user or accounts.fingerprint(user) != mark:
+            raise Refused('Please log in again.', 401)
+        return {'session': accounts.start_session(user['id'], True)}
 
     def post_logout(self, body):
         accounts.log_out(self.session())
