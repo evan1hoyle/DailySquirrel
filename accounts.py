@@ -224,9 +224,18 @@ def reset_password(user_id, mark, password):
 def delete(user, password):
     if not password_ok(password, user['pw']):
         raise Refused('That password is not right.', 403)
-    lists = resend.call('GET', f'/contacts/{user["contact"]}/segments').get('data', [])
-    if not lists:  # keep the contact if they still get the daily email
-        resend.call('DELETE', f'/contacts/{user["contact"]}')
+    erase(user)
+
+
+def erase(user):
+    if user['contact']:
+        try:
+            lists = resend.call('GET', f'/contacts/{user["contact"]}/segments').get('data', [])
+            if not lists:  # keep the contact if they still get the daily email
+                resend.call('DELETE', f'/contacts/{user["contact"]}')
+        except resend.ResendError as e:
+            if e.status != 404:  # already gone from Resend is fine
+                raise
     run('DELETE FROM users WHERE id = ?', user['id'])
 
 
@@ -235,6 +244,17 @@ def everyone():
     return [{'id': u['id'], 'username': u['username'], 'name': u['name'], 'role': u['role'], 'joined': u['created'],
              'confirmed': bool(u['contact']), 'squeaks': u['squeaks']} for u in
             run('SELECT users.*, (SELECT count(*) FROM squeaks WHERE user = users.id) AS squeaks FROM users ORDER BY created DESC')]
+
+
+def delete_other(by, username):
+    user = one('SELECT * FROM users WHERE username = ?', username)
+    if not user:
+        raise Refused('There is no such user.', 404)
+    if user['role'] == 'owner':
+        raise Refused("The owner's account cannot be deleted here.", 403)
+    if user['role'] == 'admin' and by['role'] != 'owner':
+        raise Refused('Only the owner can delete an admin.', 403)
+    erase(user)
 
 
 def set_admin(by, username, admin):

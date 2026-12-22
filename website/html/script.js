@@ -252,7 +252,7 @@ if ($('admin')) {
     $('pick-all').addEventListener('change', (e) => { boxes().forEach((b) => { b.checked = e.target.checked; }); count(); });
 
     const GAME_NAMES = { harvest: 'Acorn Harvest Dash', fence: 'Fence Run', feeder: 'Feeder Raid', memory: 'Where Did I Bury It?' };
-    function profile(person) {
+    function profile(person, owner) {
         const facts = document.createElement('dl');
         facts.className = 'profile';
         facts.hidden = true;
@@ -271,6 +271,26 @@ if ($('admin')) {
         add('Squeaks sent', person.squeaks);
         add('Acorns for Peanut', person.acorns);
         Object.entries(GAME_NAMES).forEach(([id, title]) => add(`${title} best`, person.best[id] || 'Not played'));
+        if (person.role === 'user' || (person.role === 'admin' && owner)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'link danger';
+            button.textContent = 'Delete';
+            button.addEventListener('click', async () => {
+                if (!confirm(`Delete ${person.username} for good? Their account, XP, scores and squeaks are erased. This can't be undone.`)) return;
+                button.disabled = true;
+                try {
+                    await api('admin/delete', { username: person.username });
+                    await load();
+                    $('people-message').textContent = `${person.username} was deleted.`;
+                } catch (error) {
+                    $('people-message').textContent = error.message;
+                    button.disabled = false;
+                }
+            });
+            add('Account', '');
+            facts.lastChild.append(button);
+        }
         return facts;
     }
 
@@ -285,7 +305,7 @@ if ($('admin')) {
         details.textContent = ` ${person.name}` + (person.confirmed ? '' : ', not confirmed yet') + (person.role === 'user' ? '' : `, ${person.role}`);
         text.append(name, details);
         label.append(box, text);
-        const facts = profile(person), view = document.createElement('button');
+        const facts = profile(person, owner), view = document.createElement('button');
         view.type = 'button';
         view.className = 'link';
         view.textContent = 'View';
