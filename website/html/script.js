@@ -217,7 +217,7 @@ if (panels.length) {
     if (!resetToken && !invite) whoami().then((user) => { if (user) { showUser(user); show('home'); } });
 
     onSubmit($('login-form'), async (data) => {
-        const result = await api('login', data);
+        const result = await api('login', { ...data, codes: true });
         if (!result.code) { location.href = '/#squeak'; return; }
         ticket = result.ticket; // admins get a code by email after their password
         $('code-form').reset();
