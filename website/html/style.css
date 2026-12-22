@@ -25,6 +25,8 @@
     color-scheme: dark;
 }
 
+:root { --v-bar: var(--green); --v-soft: var(--soft); --v-line: var(--tan); --v-tip: var(--card); }
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 

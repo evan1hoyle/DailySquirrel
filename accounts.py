@@ -246,6 +246,11 @@ def everyone():
             run('SELECT users.*, (SELECT count(*) FROM squeaks WHERE user = users.id) AS squeaks FROM users ORDER BY created DESC')]
 
 
+def totals():
+    return {'total': one('SELECT count(*) AS n FROM users')['n'],
+            'recent': one('SELECT count(*) AS n FROM users WHERE created > ?', int(time.time()) - 30 * DAY)['n']}
+
+
 def delete_other(by, username):
     user = one('SELECT * FROM users WHERE username = ?', username)
     if not user:

@@ -37,6 +37,8 @@ function onSubmit(form, send) {
     });
 }
 
+visit(location.pathname.replace(/index\.html$/, ''));
+
 // ---- Theme ----
 const root = document.documentElement, moonButton = $('moon-btn');
 function showTheme() {
@@ -350,6 +352,8 @@ if ($('admin')) {
         $('admin-status').hidden = true;
         document.querySelectorAll('[data-admin]').forEach((e) => { e.hidden = false; });
     }, (error) => { $('admin-status').textContent = error.message; });
+
+    api('admin/visits').then((data) => $('visitors').replaceChildren(visitStats(data)), (error) => { $('visitors').textContent = error.message; });
 
     // Two buttons, one form: remember which was pressed.
     $('admin-signup-form').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $('admin-signup-form').what.value = b.value; }));

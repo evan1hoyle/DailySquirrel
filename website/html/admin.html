@@ -8,7 +8,9 @@
     <meta name="referrer" content="no-referrer">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="visits.css">
     <script src="theme.js"></script>
+    <script src="visits.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -20,6 +22,11 @@
 
     <main class="main-content" id="admin">
         <p class="card" id="admin-status" role="status">One moment...</p>
+
+        <section class="card" data-admin hidden>
+            <h2>Visitors</h2>
+            <div id="visitors"><p class="soft">One moment...</p></div>
+        </section>
 
         <section class="card" data-admin hidden>
             <h2>Sign someone up</h2>

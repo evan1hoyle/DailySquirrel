@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import accounts
 import play
 import resend_api as resend
+import visits
 from accounts import Refused
 
 PORT = int(os.environ.get('PORT', '4100'))
@@ -173,9 +174,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, user={**accounts.public(user), **play.progress(user)} if user else None)
         if self.path == '/api/peanut':
             return self.reply(200, **(play.acorns(accounts.current(self.session())) if accounts.READY else {'total': 0, 'left_today': False}))
-        if self.path == '/api/admin/users':
+        if self.path in ('/api/admin/users', '/api/admin/visits'):
             try:
                 me = self.admin()
+                if self.path == '/api/admin/visits':
+                    return self.reply(200, **visits.stats(), accounts=accounts.totals())
                 return self.reply(200, users=play.people(), owner=me['role'] == 'owner')
             except Refused as e:
                 return self.reply(e.status, error=str(e))
@@ -196,11 +199,11 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             return self.reply(400, error='Bad request.')
         name = self.path.removeprefix('/api/').replace('/', '_')
-        if name not in ('subscribe', 'confirm', 'register', 'accept', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak',
+        if name not in ('visit', 'subscribe', 'confirm', 'register', 'accept', 'login', 'logout', 'forgot', 'reset', 'delete', 'squeak',
                         'play_start', 'play_finish', 'peanut_acorn', 'admin_role', 'admin_delete', 'admin_signup', 'admin_email'):
             return self.reply(404, error='Not found.')
         try:
-            if name not in ('subscribe', 'confirm') and not accounts.READY:
+            if name not in ('visit', 'subscribe', 'confirm') and not accounts.READY:
                 raise Refused('Accounts are not open yet. Please try again soon.', 503)
             self.reply(200, **{'ok': True, **(getattr(self, 'post_' + name)(body) or {})})
         except Refused as e:
@@ -209,6 +212,11 @@ class Handler(BaseHTTPRequestHandler):
             reason = e if isinstance(e, resend.ResendError) else type(e).__name__
             print(f'{self.path}: {reason}', file=sys.stderr, flush=True)
             self.reply(502, error='Chester dropped his acorns. Please try again later.')
+
+    def post_visit(self, body):
+        user = accounts.READY and accounts.current(self.session())
+        if not (user and accounts.is_admin(user)):
+            visits.record(str(body.get('page', '')), body.get('from'), self.ip(), self.headers.get('User-Agent', ''))
 
     def post_subscribe(self, body):
         email = clean_email(body)

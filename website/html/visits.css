@@ -1,0 +1,15 @@
+/* Visitor stats. Each site sets --v-bar, --v-soft, --v-line and --v-tip. */
+.v-stats h4 { margin: 20px 0 6px; font-size: 1rem; }
+.v-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.v-table th, .v-table td { padding: 6px 4px; border-bottom: 1px solid var(--v-line); text-align: right; font-variant-numeric: tabular-nums; }
+.v-table th { color: var(--v-soft); font-weight: 600; font-size: .85rem; }
+.v-table :is(th, td):first-child { text-align: left; overflow-wrap: anywhere; }
+.v-note, .v-top, .v-axis { color: var(--v-soft); font-size: .85rem; }
+.v-chart { position: relative; }
+.v-plot { display: flex; align-items: flex-end; height: 120px; border-top: 1px dashed var(--v-line); border-bottom: 1px solid var(--v-soft); }
+.v-col { flex: 0 1 26px; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; }
+.v-col i { width: 100%; border-radius: 4px 4px 0 0; background: var(--v-bar); }
+.v-col:hover i { opacity: .7; }
+.v-axis { display: flex; justify-content: space-between; margin-top: 4px; }
+.v-tip { position: absolute; top: -34px; z-index: 1; padding: 6px 10px; border: 1px solid var(--v-line); border-radius: 8px; background: var(--v-tip); font-size: .85rem; white-space: nowrap; pointer-events: none; }
+.v-stats summary { margin-top: 8px; cursor: pointer; font-size: .9rem; }
