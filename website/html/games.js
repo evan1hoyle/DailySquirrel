@@ -58,9 +58,10 @@ function setUp(id) {
         requestAnimationFrame(frame);
     };
     game.thing = (text, name = '') => {
-        const element = document.createElement('div');
+        const element = document.createElement(name === 'willow' ? 'img' : 'div');
         element.className = 'thing ' + name;
-        element.textContent = text;
+        if (name === 'willow') Object.assign(element, { src: 'pics/willow.svg', alt: '', draggable: false });
+        else element.textContent = text;
         game.arena.append(element);
         return element;
     };
@@ -98,12 +99,12 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
             chase();
             if (time > next) {
                 const willow = game.score > 3 && Math.random() < 0.3;
-                things.push({ element: game.thing(willow ? '🐕' : ['🪵', '🪨', '🪴'][Math.floor(Math.random() * 3)], willow ? 'willow' : ''), x: game.arena.clientWidth + 10, willow });
+                things.push({ element: game.thing(willow ? '' : ['🪵', '🪨', '🪴'][Math.floor(Math.random() * 3)], willow ? 'willow' : ''), x: game.arena.clientWidth + 10, willow });
                 next = time + random(1.15, 2);
             }
             for (const thing of [...things]) {
                 thing.x -= speed * (thing.willow ? 1.25 : 1) * seconds;
-                move(thing.element, thing.x, ground() + (thing.willow ? 4 : 13));
+                move(thing.element, thing.x, ground() + (thing.willow ? 0 : 13));
                 if (Math.abs(thing.x - HERO_X - 4) < 24 && height < 24) {
                     return game.end(thing.willow ? `Willow was waiting. You cleared ${game.score}.` : `You tripped. Killer pounced, missed by a yard and licked the fence. You cleared ${game.score}.`);
                 }
