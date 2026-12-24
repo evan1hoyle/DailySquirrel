@@ -39,8 +39,9 @@ EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{
 _hits, _lock = {}, threading.Lock()
 
 
-def allow(key, limit, seconds):
-    """Rate limit, in memory only. Keys are hashed so no address or IP is kept as text."""
+def allow(key, limit, seconds, count=True):
+    """Rate limit, in memory only. Keys are hashed so no address or IP is kept as text.
+    count=False only looks, without counting this as a try."""
     key, now = hmac.digest(SECRET, key.encode(), 'sha256'), time.time()
     with _lock:
         if len(_hits) > 5000:
@@ -49,6 +50,8 @@ def allow(key, limit, seconds):
         times = [t for t in _hits.get(key, ([], 0))[0] if t > now - seconds]
         if len(times) >= limit:
             return False
+        if not count:
+            return True
         _hits[key] = (times + [now], now + seconds)
         return True
 
@@ -88,9 +91,9 @@ def send_link(to, page, token, subject, heading, words, button, hours=LINK_HOURS
 <p style="font-size:.85em;color:#777">{end}</p></div>'''})
 
 
-def link_allowed(who, trusted=False):
+def link_allowed(who, trusted=False, times=3):
     """Whether this person may be sent another link today. False means: say nothing and send nothing."""
-    if not allow('to:' + who, 3, DAY):
+    if not allow('to:' + who, times, DAY):
         return False
     if not (allow('trusted', MAX_TRUSTED_LINKS_PER_DAY, DAY) if trusted else allow('all', MAX_LINKS_PER_DAY, DAY)):
         raise Refused('The mail squirrels are worn out today. Please try again tomorrow.', 503)
@@ -285,19 +288,27 @@ class Handler(BaseHTTPRequestHandler):
         if guard.RESERVED.fullmatch(str(body.get('username', '')).strip()):
             raise Refused('That username is taken.', 409)
         guard.human(body)
-        self.limit('register', 3)
+        # Mistakes (a taken username, a weak password) only count towards the high limit. The low one counts accounts made.
+        self.limit('register', 30)
+        made = [(f'made:{self.ip()}', 5, HOUR), (f'made-day:{self.ip()}', 10, DAY)]
+        if not all(allow(*m, count=False) for m in made):
+            raise Refused('Several accounts were just made from this network. Please try again later.', 429)
         if accounts.waiting() >= MAX_WAITING:
             raise Refused('Sign-ups are paused for today. Please try again tomorrow.', 503)
         guard.google(body)
         user = accounts.register(str(body.get('username', '')), str(body.get('name', '')), str(body.get('password', '')))
         try:
-            if link_allowed(email):
-                send_link(email, 'confirm.html', make_token('account', f'{user}|{int(body.get("daily") is True)}|{email}'),
-                          'Welcome to the Hollow: confirm your account 🐿️', 'Chester needs to know it was you',
-                          'Confirm your email to finish making your account.', 'Confirm my account')
+            # Say so when no email goes out, or they would wait for a link that never comes.
+            if not link_allowed('join:' + email, times=6):
+                raise Refused('We already sent this address several links today. Please check your spam folder, or try again tomorrow.', 429)
+            send_link(email, 'confirm.html', make_token('account', f'{user}|{int(body.get("daily") is True)}|{email}'),
+                      'Welcome to the Hollow: confirm your account 🐿️', 'Chester needs to know it was you',
+                      'Confirm your email to finish making your account.', 'Confirm my account')
         except Exception:
             accounts.run('DELETE FROM users WHERE id = ?', user)  # so the username can be used again
             raise
+        for m in made:
+            allow(*m)
 
     def post_accept(self, body):
         """Make an account from an admin's invitation, or claim the owner account."""
