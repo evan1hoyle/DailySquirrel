@@ -73,7 +73,12 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
     const game = setUp('fence'), hero = game.part('hero'), killer = game.part('killer');
     const HERO_X = 90, ground = () => game.arena.clientHeight - 40;
     let height, speed, things, next, time, falling;
-    const rest = () => { move(hero, HERO_X, ground(), true); move(killer, 8, ground() + 4, true); };
+    // Killer has no depth perception: every few seconds she pounces, and lands well short.
+    const chase = () => {
+        const pounce = Math.max(0, (time % 3.6) - 2.9) / 0.7, leap = Math.sin(pounce * Math.PI);
+        move(killer, 4 + 6 * Math.sin(time * 3) + 20 * leap, ground() - (pounce ? 34 * leap : Math.abs(Math.sin(time * 9)) * 8));
+    };
+    const rest = () => { move(hero, HERO_X, ground(), true); move(killer, 4, ground()); };
     rest();
     const jump = () => { if (game.playing && height === 0) falling = -600; };
     game.start.addEventListener('click', () => {
@@ -90,7 +95,7 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
                 falling = height ? falling + 1800 * seconds : 0;
             }
             move(hero, HERO_X, ground() - height, true);
-            move(killer, 8 + 6 * Math.sin(time * 3), ground() + 4 - Math.abs(Math.sin(time * 9)) * 8, true);
+            chase();
             if (time > next) {
                 const willow = game.score > 3 && Math.random() < 0.3;
                 things.push({ element: game.thing(willow ? '🐕' : ['🪵', '🪨', '🪴'][Math.floor(Math.random() * 3)], willow ? 'willow' : ''), x: game.arena.clientWidth + 10, willow });
@@ -100,7 +105,7 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
                 thing.x -= speed * (thing.willow ? 1.25 : 1) * seconds;
                 move(thing.element, thing.x, ground() + (thing.willow ? 4 : 13));
                 if (Math.abs(thing.x - HERO_X - 4) < 24 && height < 24) {
-                    return game.end(thing.willow ? `Willow was waiting. You cleared ${game.score}.` : `You tripped, and Killer licked you. You cleared ${game.score}.`);
+                    return game.end(thing.willow ? `Willow was waiting. You cleared ${game.score}.` : `You tripped. Killer pounced, missed by a yard and licked the fence. You cleared ${game.score}.`);
                 }
                 if (thing.x < HERO_X - 34) {
                     if (!thing.counted) { thing.counted = true; game.add(1); }

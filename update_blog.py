@@ -21,7 +21,7 @@ MAX_POSTS = 365
 RETRY_WAITS = [int(s) for s in os.environ.get('BLOG_RETRY_WAITS', '30,90,240').split(',')]  # seconds
 # Each post follows one thread, and a thread is not reused until three others have had a turn.
 THREADS = {
-    'killer': 'Killer chases Chester and fails. Show the chase and exactly how she goes wrong.',
+    'killer': 'Killer chases Chester and fails. Show the chase and exactly how she goes wrong, usually by misjudging a distance.',
     'willow': 'A close call with Willow. Less joking than usual; let it be tense, then end on relief or a new precaution.',
     'emily': 'Something ordinary Emily did, which Chester takes as an act of war, and his petty, harmless answer to it.',
     'peanut': 'A memory of Peanut when he was alive. Mostly warm and funny, with the loss felt at the end.',
