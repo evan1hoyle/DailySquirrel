@@ -6,11 +6,11 @@
     <title>Games: Chester Acornson</title>
     <meta name="description" content="Squirrel games: outrun Killer, dodge Willow, distract Luna, raid the feeder and find your acorns.">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
-    <link rel="stylesheet" href="style.css?v=ca9853c3">
+    <link rel="stylesheet" href="style.css?v=13ef73ef">
     <script src="theme.js?v=146a7b76"></script>
     <script src="visits.js?v=94805e13" defer></script>
     <script src="script.js?v=d73e131b" defer></script>
-    <script src="games.js?v=563cab9f" defer></script>
+    <script src="games.js?v=420332bb" defer></script>
 </head>
 <body>
     <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/games.html" aria-current=page>Games</a><a href="/peanut.html">Peanut</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
@@ -27,6 +27,17 @@
                 <p class="soft"><span class="xp-text"></span></p>
             </div>
             <p data-for="guest" hidden>You can play without an account, but XP and best scores are only saved if you have one. <a href="/account.html#join">Make an account</a> or <a href="/account.html">log in</a>.</p>
+        </section>
+
+        <section class="card" id="leaderboard" aria-label="Leaderboard">
+            <h2>Leaderboard</h2>
+            <div data-for="member" hidden>
+                <label class="board-pick"><span>Show</span> <select id="board"><option value="xp">Total XP</option></select></label>
+                <ol class="board" id="board-list"></ol>
+                <p class="soft" id="board-you" role="status"></p>
+                <p class="soft">Only usernames are shown, and only to people who are logged in.</p>
+            </div>
+            <p data-for="guest" hidden><a href="/account.html">Log in</a> or <a href="/account.html#join">make an account</a> to see who rules the Tundra.</p>
         </section>
 
         <section class="card game" id="fence">

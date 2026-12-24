@@ -43,6 +43,7 @@ a "squeak". `accounts.py` has Gemini write a reply from the lore and recent entr
 `website/html/games.js` has the games and `play.py` keeps the score. Account holders earn XP from games (up to 100 a
 game), squeaks (25) and leaving Peanut a daily acorn (10), with a limit of 600 XP a day. Scores are reported by the
 browser, so the server refuses any that are faster than real play, but a determined cheat could still fake modest ones.
+The leaderboard on the games page shows usernames only, and only to people who are logged in.
 
 ## Admins
 

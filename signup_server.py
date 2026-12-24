@@ -207,6 +207,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, user={**accounts.public(user), **play.progress(user)} if user else None)
         if self.path == '/api/peanut':
             return self.reply(200, **(play.acorns(accounts.current(self.session())) if accounts.READY else {'total': 0, 'left_today': False}))
+        if self.path == '/api/leaderboard':
+            user = accounts.READY and accounts.current(self.session())
+            if not user:
+                return self.reply(401, error='Please log in to see the leaderboard.')
+            return self.reply(200, boards=play.leaderboard(user))
         if self.path in ('/api/admin/users', '/api/admin/visits'):
             try:
                 me = self.admin()
