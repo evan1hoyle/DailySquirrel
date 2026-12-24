@@ -3,6 +3,41 @@ const random = (low, high) => low + Math.random() * (high - low);
 
 let level; // the latest known, across all the games
 
+// ---- Leaderboard ----
+const boardPick = $('board');
+let boards;
+function showBoard() {
+    if (!boards) return;
+    const id = boardPick.value, { top, you, players } = boards[id], unit = id === 'xp' ? ' XP' : '';
+    $('board-list').replaceChildren(...top.map((row) => {
+        const item = document.createElement('li');
+        item.classList.toggle('you', row.you);
+        for (const text of [['🥇', '🥈', '🥉'][row.place - 1] || row.place, row.username + (row.you ? ' (you)' : ''), row.score.toLocaleString() + unit]) {
+            const part = document.createElement('span');
+            part.textContent = text;
+            item.append(part);
+        }
+        item.firstChild.setAttribute('aria-label', `Place ${row.place}`);
+        return item;
+    }));
+    $('board-you').textContent = !top.length ? 'Nobody is on this board yet. It could be you.'
+        : you ? `You are number ${you.place} of ${players}, with ${you.score.toLocaleString()}${unit}.`
+            : id === 'xp' ? 'Play a game to earn XP and get on the board.' : 'Play this game to get on the board.';
+}
+async function loadBoards() {
+    try {
+        if (!await whoami()) return;
+        boards = (await api('leaderboard')).boards;
+        showBoard();
+    } catch (error) {
+        $('board-you').textContent = error.message;
+    }
+}
+boardPick.append(...Object.entries(GAME_NAMES).map(([id, name]) => new Option(name, id)));
+boardPick.addEventListener('change', showBoard);
+loadBoards();
+
+
 function setUp(id) {
     const card = $(id), part = (name) => card.querySelector('.' + name);
     const game = { id, card, part, arena: part('arena'), start: part('start'), playing: false, score: 0 };
@@ -38,6 +73,7 @@ function setUp(id) {
             await started;
             const { earned, user: now } = await api('play/finish', { game: id, score });
             showUser({ ...user, ...now });
+            loadBoards();
             result.textContent = `${summary} ${earned ? `+${earned} XP` : score ? 'You have earned all the XP you can today.' : ''}`;
             if (now.level > (level ?? user.level)) result.textContent += ` You are now level ${now.level}: ${now.title}!`;
             level = now.level;

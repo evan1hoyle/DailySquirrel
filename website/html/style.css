@@ -209,6 +209,15 @@ blockquote { margin: 1rem 0; padding-left: 12px; border-left: 3px solid var(--re
 .xp-bar { height: 16px; overflow: hidden; border: 2px solid var(--green); border-radius: 10px; background: var(--bg); }
 .xp-fill { width: 0; height: 100%; background: var(--green); transition: width .6s; }
 
+/* Leaderboard */
+.board-pick { display: flex; align-items: center; gap: 10px; font-weight: bold; }
+.board-pick select { flex: 1; min-width: 0; padding: 10px; border: 2px solid var(--tan); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; }
+.board { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; }
+.board li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--bg); }
+.board li.you { outline: 2px solid var(--green); font-weight: bold; }
+.board span:first-child { min-width: 1.8em; text-align: center; }
+.board span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
 /* Memorial */
 .memorial { text-align: center; }
 .grave { display: flex; justify-content: center; align-items: flex-end; gap: 18px; font-size: 2.2rem; line-height: 1; }

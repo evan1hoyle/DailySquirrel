@@ -50,6 +50,24 @@ def people():
     return profiles
 
 
+def leaderboard(user):
+    """The top ten by XP and for each game, and where this person stands. Shows usernames only, never names or addresses."""
+    boards = {}
+    for board in ('xp', *GAMES):
+        if board == 'xp':
+            rows = run('SELECT id, username, xp AS score FROM users WHERE contact IS NOT NULL AND xp > 0 ORDER BY xp DESC, username')
+        else:
+            rows = run('SELECT id, username, best AS score FROM scores JOIN users ON users.id = scores.user '
+                       'WHERE game = ? AND contact IS NOT NULL AND best > 0 ORDER BY best DESC, username', board)
+        ranked, place = [], 0
+        for i, row in enumerate(rows, 1):
+            if not ranked or row['score'] != ranked[-1]['score']:
+                place = i  # equal scores share a place
+            ranked.append({'place': place, 'username': row['username'], 'score': row['score'], 'you': row['id'] == user['id']})
+        boards[board] = {'top': ranked[:10], 'you': next((r for r in ranked if r['you']), None), 'players': len(ranked)}
+    return boards
+
+
 def award(user, amount):
     """Add XP, up to the daily limit. Returns how much was added."""
     day = today()
