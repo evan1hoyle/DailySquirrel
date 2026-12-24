@@ -178,8 +178,8 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
     const game = setUp('luna'), { arena } = game, hero = game.part('hero'), luna = game.part('luna'), shoe = game.part('shoe'), warning = game.part('warning'), guide = game.part('guide'), zones = [...arena.querySelectorAll('.zone')];
     const SHOES = ['👟', '👞', '🥾', '👠', '🩴'], EDGE = 24, CAUGHT = 58, CLEAR = 57, HERO = 32, FALL = 0.45, RUN = 0.8, SHELF = 14;
     const width = () => arena.clientWidth, floor = () => arena.clientHeight, side = () => (right ? width() - EDGE : EDGE);
-    // Positions are the middles of things. state is aiming, falling, running (Luna is looking up) or missed.
-    let right = false, at, shoeX, heading, state, clock, left, near, message;
+    // Positions are the middles of things. state is aiming, falling, running (Luna is looking up), missed or lunging.
+    let right = false, at, shoeX, heading, state, clock, left, near, message, lungeFrom, lunged, stride;
     const say = (words, seconds = 1) => { warning.textContent = words; message = seconds; };
     const draw = (heroX = side(), flip = !right, shoeY = SHELF) => {
         move(hero, heroX - 20, floor() - 41, flip);
@@ -204,11 +204,14 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
     const newShoe = () => { state = 'aiming'; shoe.textContent = SHOES[Math.floor(Math.random() * SHOES.length)]; };
     const reach = () => CLEAR + Math.max(44, Math.min(110, width() * 0.2)); // how far away she still notices a shoe
     const fits = () => Math.abs(shoeX - at) >= CLEAR && Math.abs(shoeX - at) <= reach() && Math.abs(shoeX - side()) >= HERO;
+    // A wrong click brings Luna most of the way to Chester, with just enough room for one good shoe. A second one before he slips past brings her all the way.
+    const lunge = (words) => { say(words, 1.4); state = 'lunging'; clock = 0; lungeFrom = at; stride = lunged ? 1 : 0.7; lunged = true; };
     const drop = () => {
         if (!game.playing || state !== 'aiming') return;
         const away = Math.abs(shoeX - at);
-        if (away < CLEAR) return say('Not on her!');
-        if (Math.abs(shoeX - side()) < HERO) return say('Not on me!');
+        if (lunged && clock < 0.9 && !fits()) return; // an accidental double tap
+        if (away < CLEAR) return lunge('Not on her! Now she is coming!');
+        if (Math.abs(shoeX - side()) < HERO) return lunge('Not on me! Now she is coming!');
         near = away <= reach() + 10; // a little late still counts
         state = 'falling';
         clock = 0;
@@ -220,6 +223,7 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
         heading = 1;
         left = 3;
         message = 0;
+        lunged = false;
         luna.classList.remove('dazed');
         game.part('shoes').textContent = '👟'.repeat(left);
         warning.textContent = '';
@@ -244,7 +248,7 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
                 state = near ? 'running' : 'missed';
                 if (near) return luna.classList.add('dazed');
                 game.part('shoes').textContent = '👟'.repeat(--left);
-                say('Too far. She did not notice.', 1.2);
+                if (left) lunge('Too far! Now she is coming!');
             } else if (state === 'running') {
                 const done = Math.min(1, clock / RUN), from = side(), to = width() - from;
                 // He hops over her on the way.
@@ -253,12 +257,18 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
                 move(hero, x - 20, floor() - 41 - hop, !right);
                 if (done < 1) return;
                 right = !right;
+                lunged = false;
                 luna.classList.remove('dazed');
                 game.add(1);
                 newShoe();
+            } else if (state === 'lunging') {
+                const done = Math.min(1, clock / 0.35), stop = side() + (right ? -CAUGHT : CAUGHT);
+                at = lungeFrom + (stop - lungeFrom) * stride * done;
+                draw();
+                move(luna, at - 42, floor() - 46 - 16 * Math.sin(done * Math.PI));
+                if (done === 1) newShoe();
             } else if (clock > 0.5) {
-                if (!left) return over(`Out of shoes. Luna is still waiting for one. You slipped past ${game.score} ${game.score === 1 ? 'time' : 'times'}.`);
-                newShoe();
+                return over(`Out of shoes, and Luna is coming. You slipped past ${game.score} ${game.score === 1 ? 'time' : 'times'}.`);
             }
         });
     });
