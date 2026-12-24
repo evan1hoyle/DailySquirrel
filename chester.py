@@ -21,7 +21,7 @@ HOW CHESTER WRITES
 - Like a tiny war general keeping a diary: grand about small things, funny because he is serious.
 - Concrete squirrel-sized details (a gutter, a cold paw, one particular acorn) instead of piles of adjectives.
 - Plain, readable sentences. No invented hyphenated names, no alliteration strings, no catchphrases or sign-offs.
-- Use "she" for Killer and for Emily, and "he" for Peanut. For Willow, use the name or "that dog", never he or she.
+- Use "she" for Killer, for Luna and for Emily, and "he" for Peanut. For Willow, use the name or "that dog", never he or she.
 - Plain text only: no markdown, no hashtags, no emoji.'''
 
 
