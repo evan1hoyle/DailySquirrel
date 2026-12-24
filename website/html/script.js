@@ -141,7 +141,7 @@ onSubmit($('signup-form'), async (data) => {
 });
 
 // ---- Accounts ----
-const GAME_NAMES = { fence: 'Fence Run', feeder: 'Feeder Raid', harvest: 'Acorn Harvest Dash', memory: 'Where Did I Bury It?' };
+const GAME_NAMES = { fence: 'Fence Run', feeder: 'Feeder Raid', luna: 'Shoes From the Sky', harvest: 'Acorn Harvest Dash', memory: 'Where Did I Bury It?' };
 function showProgress(user) {
     document.querySelectorAll('.xp-fill').forEach((e) => { e.style.width = 100 * user.level_xp / user.level_size + '%'; });
     document.querySelectorAll('.xp-text').forEach((e) => { e.textContent = `${user.xp} XP in total. ${user.level_size - user.level_xp} more to level ${user.level + 1}.`; });
@@ -267,7 +267,7 @@ if ($('admin')) {
     list.addEventListener('change', count);
     $('pick-all').addEventListener('change', (e) => { boxes().forEach((b) => { b.checked = e.target.checked; }); count(); });
 
-    const GAME_NAMES = { harvest: 'Acorn Harvest Dash', fence: 'Fence Run', feeder: 'Feeder Raid', memory: 'Where Did I Bury It?' };
+    const GAME_NAMES = { harvest: 'Acorn Harvest Dash', fence: 'Fence Run', feeder: 'Feeder Raid', luna: 'Shoes From the Sky', memory: 'Where Did I Bury It?' };
     function profile(person, owner) {
         const facts = document.createElement('dl');
         facts.className = 'profile';

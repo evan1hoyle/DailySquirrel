@@ -173,6 +173,89 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
     addEventListener('blur', () => hold(false));
 }
 
+// ---- Shoes From the Sky ----
+{
+    const game = setUp('luna'), { arena } = game, hero = game.part('hero'), luna = game.part('luna'), shoe = game.part('shoe'), warning = game.part('warning');
+    const SHOES = ['👟', '👞', '🥾', '👠', '🩴'], EDGE = 24, CAUGHT = 58, CLEAR = 60, FALL = 0.45, RUN = 0.8, SHELF = 14;
+    const width = () => arena.clientWidth, floor = () => arena.clientHeight, side = () => (right ? width() - EDGE : EDGE);
+    // Positions are the middles of things. state is aiming, falling, running (Luna is looking up) or missed.
+    let right = false, at, shoeX, heading, state, clock, left, near, message;
+    const say = (words, seconds = 1) => { warning.textContent = words; message = seconds; };
+    const draw = (heroX = side(), flip = !right, shoeY = SHELF) => {
+        move(hero, heroX - 20, floor() - 41, flip);
+        move(luna, at - 42, floor() - 46);
+        move(shoe, shoeX - 13, shoeY);
+    };
+    const rest = () => { right = false; at = width() / 2; shoeX = width() / 4; draw(); };
+    const newShoe = () => { state = 'aiming'; shoe.textContent = SHOES[Math.floor(Math.random() * SHOES.length)]; };
+    const reach = () => CLEAR + Math.max(36, Math.min(90, width() * 0.17)); // how far away she still notices a shoe
+    const drop = () => {
+        if (!game.playing || state !== 'aiming') return;
+        const away = Math.abs(shoeX - at);
+        if (away < CLEAR) return say('Not on her!');
+        if (Math.abs(shoeX - side()) < 32) return say('Not on me!');
+        near = away <= reach();
+        state = 'falling';
+        clock = 0;
+    };
+    const over = (words) => { warning.textContent = ''; game.end(words); };
+    rest();
+    game.start.addEventListener('click', () => {
+        rest();
+        heading = 1;
+        left = 3;
+        message = 0;
+        luna.classList.remove('dazed');
+        game.part('shoes').textContent = '👟'.repeat(left);
+        warning.textContent = '';
+        newShoe();
+        game.begin();
+        game.loop((seconds) => {
+            clock += seconds;
+            if (message > 0 && (message -= seconds) <= 0) warning.textContent = '';
+            if (state === 'aiming') {
+                shoeX += heading * (width() - 32) / Math.max(1.3, 2.6 - game.score * 0.05) * seconds;
+                if (shoeX > width() - 16 || shoeX < 16) { heading = shoeX < 16 ? 1 : -1; shoeX = Math.max(16, Math.min(width() - 16, shoeX)); }
+                at += (right ? 1 : -1) * (width() / 2 - EDGE - CAUGHT) / Math.max(4.5, 10 - game.score * 0.2) * seconds;
+                draw();
+                if (Math.abs(side() - at) <= CAUGHT) return over(`Luna found you and sat down. It may be hours. You slipped past ${game.score} ${game.score === 1 ? 'time' : 'times'}.`);
+                return;
+            }
+            const landed = floor() - 40;
+            if (state === 'falling') {
+                draw(side(), !right, SHELF + (landed - SHELF) * Math.min(1, clock / FALL) ** 2);
+                if (clock < FALL) return;
+                clock = 0;
+                state = near ? 'running' : 'missed';
+                if (near) return luna.classList.add('dazed');
+                game.part('shoes').textContent = '👟'.repeat(--left);
+                say('Too far. She did not notice.', 1.2);
+            } else if (state === 'running') {
+                const done = Math.min(1, clock / RUN), from = side(), to = width() - from;
+                // He hops over her on the way.
+                const x = from + (to - from) * done, hop = 58 * Math.sqrt(Math.max(0, 1 - ((x - at) / CAUGHT) ** 2));
+                draw(x, !right, landed);
+                move(hero, x - 20, floor() - 41 - hop, !right);
+                if (done < 1) return;
+                right = !right;
+                luna.classList.remove('dazed');
+                game.add(1);
+                newShoe();
+            } else if (clock > 0.5) {
+                if (!left) return over(`Out of shoes. Luna is still waiting for one. You slipped past ${game.score} ${game.score === 1 ? 'time' : 'times'}.`);
+                newShoe();
+            }
+        });
+    });
+    arena.addEventListener('pointerdown', drop);
+    addEventListener('keydown', (event) => {
+        if (!game.playing || event.code !== 'Space') return;
+        event.preventDefault();
+        if (!event.repeat) drop();
+    });
+    addEventListener('resize', () => { if (!game.playing) rest(); });
+}
+
 // ---- Acorn Harvest Dash ----
 {
     const game = setUp('harvest'), { arena } = game, hero = game.part('hero'), keys = new Set();

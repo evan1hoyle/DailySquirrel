@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 28 126 70">
+  <title>Luna, an enormous fluffy white dog</title>
+  <g stroke="#6b6158" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M108 74c10-4 16-1 20 6-2 2-1 4 0 7-5 0-6 3-9 5-8 0-16-4-19-10z" fill="#f3efe6"/>
+    <path d="M30 88c-4-14 0-26 8-33 1-6 6-9 11-9 2-7 9-11 15-9 5-6 14-6 19-1 7-2 13 2 15 8 7 1 11 7 10 13 6 5 8 12 5 18 1 7-4 13-11 14H40z" fill="#fffdf8"/>
+    <path d="M84 94c-6-10 0-22 12-22 11 0 17 9 14 19-1 4-5 5-9 5H86c-5 0-6-2-2-2z" fill="#fffdf8"/>
+    <path d="M58 52c3 4 7 4 10 1M80 50c3 4 7 4 10 0M66 68c3 4 7 4 10 1" fill="none"/>
+    <path d="M56 85c8-2 17 0 18 6 0 4-4 5-9 5H50z" fill="#fffdf8"/>
+    <path d="M36 50c12 0 21 8 22 20 1 15-9 26-23 26S11 86 12 71c1-13 11-21 24-21z" fill="#fffdf8"/>
+    <path d="M18 56C8 58 5 70 8 82c7 3 12-3 13-12zM53 56c10 2 13 14 10 26-7 3-12-3-13-12z" fill="#ece4d6"/>
+    <path d="M35 73c8 0 13 5 13 11 0 7-5 11-13 11s-13-4-13-11c0-6 5-11 13-11z" fill="#fff"/>
+    <path d="M35 84v5m-7 0c3 3 6 2 7 0 1 2 4 3 7 0" fill="none"/>
+    <path d="M23 61l5-2M47 61l-5-2" fill="none"/>
+  </g>
+  <ellipse cx="35" cy="80" rx="6.2" ry="4.6" fill="#241c1a"/>
+  <circle cx="32" cy="71" r="1.2" fill="#e5a3a3"/><circle cx="37" cy="69" r="1.4" fill="#e5a3a3"/><circle cx="35" cy="66" r=".9" fill="#e5a3a3"/>
+  <circle cx="27" cy="66" r="3.4" fill="#241c1a"/><circle cx="43" cy="66" r="3.4" fill="#241c1a"/>
+  <circle cx="26" cy="64.6" r="1.1" fill="#fff"/><circle cx="42" cy="64.6" r="1.1" fill="#fff"/>
+</svg>
