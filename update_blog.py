@@ -23,6 +23,7 @@ RETRY_WAITS = [int(s) for s in os.environ.get('BLOG_RETRY_WAITS', '30,90,240').s
 THREADS = {
     'killer': 'Killer chases Chester and fails. Show the chase and exactly how she goes wrong, usually by misjudging a distance.',
     'willow': 'A close call with Willow. Less joking than usual; let it be tense, then end on relief or a new precaution.',
+    'luna': 'Chester runs into Luna. Use one or two of her habits, not all of them: the shower, an opened door, a flipped bowl, a shoe from the sky.',
     'emily': 'Something ordinary Emily did, which Chester takes as an act of war, and his petty, harmless answer to it.',
     'peanut': 'A memory of Peanut when he was alive. Mostly warm and funny, with the loss felt at the end.',
     'acorns': 'The hunt for, hiding of or loss of one particular acorn. The dogs and Emily stay in the background.',

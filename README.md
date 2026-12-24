@@ -22,7 +22,7 @@ Resend's free plan covers 1,000 contacts, counting both subscribers and account 
 `update_blog.py` writes Chester's entry with Gemini after 8 am Eastern. It runs every hour from the
 `deploy` user's crontab and does nothing once that day's entry exists, so failed attempts are retried.
 
-- `lore.txt` holds the fixed facts about Chester, Emily, Killer, Willow and Peanut. Edit it on the server to
+- `lore.txt` holds the fixed facts about Chester, Emily, Killer, Willow, Luna and Peanut. Edit it on the server to
   change the story; both the diary and the letters follow it.
 - How he writes is in `VOICE` in `chester.py`. What an entry can be about is in `THREADS` in `update_blog.py`.
 - `python3 update_blog.py --date 2026-12-01` adds an entry for an earlier day.
