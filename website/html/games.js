@@ -238,7 +238,7 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
     };
     const rest = () => { right = false; at = width() / 2; shoeX = width() / 4; state = 'aiming'; draw(); };
     const newShoe = () => { state = 'aiming'; shoe.textContent = SHOES[Math.floor(Math.random() * SHOES.length)]; };
-    const reach = () => CLEAR + Math.max(44, Math.min(110, width() * 0.2)); // how far away she still notices a shoe
+    const reach = () => CLEAR + Math.max(44, Math.min(110, width() * 0.2)) * Math.max(0.6, 1 - game.score * 0.035); // how far away she still notices a shoe; less as the score climbs
     const fits = () => Math.abs(shoeX - at) >= CLEAR && Math.abs(shoeX - at) <= reach() && Math.abs(shoeX - side()) >= HERO;
     // A wrong click brings Luna most of the way to Chester, with just enough room for one good shoe. A second one before he slips past brings her all the way.
     const lunge = (words) => { say(words, 1.4); state = 'lunging'; clock = 0; lungeFrom = at; stride = lunged ? 1 : 0.7; lunged = true; };
@@ -269,9 +269,9 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
             clock += seconds;
             if (message > 0 && (message -= seconds) <= 0) warning.textContent = '';
             if (state === 'aiming') {
-                shoeX += heading * (width() - 32) / Math.max(1.4, 3.4 - game.score * 0.15) * seconds;
+                shoeX += heading * (width() - 32) / Math.max(1.1, 2.6 - game.score * 0.12) * seconds;
                 if (shoeX > width() - 16 || shoeX < 16) { heading = shoeX < 16 ? 1 : -1; shoeX = Math.max(16, Math.min(width() - 16, shoeX)); }
-                at += (right ? 1 : -1) * (width() / 2 - EDGE - CAUGHT) / Math.max(5, 12 - game.score * 0.45) * seconds;
+                at += (right ? 1 : -1) * (width() / 2 - EDGE - CAUGHT) / Math.max(3.8, 9 - game.score * 0.4) * seconds;
                 draw();
                 if (Math.abs(side() - at) <= CAUGHT) return over(`Luna found you and sat down. It may be hours. You slipped past ${game.score} ${game.score === 1 ? 'time' : 'times'}.`);
                 return;
