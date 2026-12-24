@@ -175,8 +175,8 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
 
 // ---- Shoes From the Sky ----
 {
-    const game = setUp('luna'), { arena } = game, hero = game.part('hero'), luna = game.part('luna'), shoe = game.part('shoe'), warning = game.part('warning');
-    const SHOES = ['👟', '👞', '🥾', '👠', '🩴'], EDGE = 24, CAUGHT = 58, CLEAR = 60, FALL = 0.45, RUN = 0.8, SHELF = 14;
+    const game = setUp('luna'), { arena } = game, hero = game.part('hero'), luna = game.part('luna'), shoe = game.part('shoe'), warning = game.part('warning'), guide = game.part('guide'), zones = [...arena.querySelectorAll('.zone')];
+    const SHOES = ['👟', '👞', '🥾', '👠', '🩴'], EDGE = 24, CAUGHT = 58, CLEAR = 57, HERO = 32, FALL = 0.45, RUN = 0.8, SHELF = 14;
     const width = () => arena.clientWidth, floor = () => arena.clientHeight, side = () => (right ? width() - EDGE : EDGE);
     // Positions are the middles of things. state is aiming, falling, running (Luna is looking up) or missed.
     let right = false, at, shoeX, heading, state, clock, left, near, message;
@@ -185,16 +185,31 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
         move(hero, heroX - 20, floor() - 41, flip);
         move(luna, at - 42, floor() - 46);
         move(shoe, shoeX - 13, shoeY);
+        // The green patches are where a shoe works: beside Luna, but not on Chester.
+        const aiming = state === 'aiming', good = aiming && fits();
+        zones.forEach((zone, i) => {
+            let from = Math.max(0, i ? at + CLEAR : at - reach()), to = Math.min(width(), i ? at + reach() : at - CLEAR);
+            if (right) to = Math.min(to, side() - HERO); else from = Math.max(from, side() + HERO);
+            zone.hidden = !aiming || to - from < 6;
+            zone.style.width = `${Math.max(0, to - from)}px`;
+            move(zone, from, floor() - 12);
+        });
+        guide.hidden = !aiming;
+        guide.style.height = `${floor() - 47}px`;
+        guide.classList.toggle('good', good);
+        shoe.classList.toggle('good', good);
+        move(guide, shoeX - (good ? 2.5 : 1.5), 47);
     };
-    const rest = () => { right = false; at = width() / 2; shoeX = width() / 4; draw(); };
+    const rest = () => { right = false; at = width() / 2; shoeX = width() / 4; state = 'aiming'; draw(); };
     const newShoe = () => { state = 'aiming'; shoe.textContent = SHOES[Math.floor(Math.random() * SHOES.length)]; };
-    const reach = () => CLEAR + Math.max(36, Math.min(90, width() * 0.17)); // how far away she still notices a shoe
+    const reach = () => CLEAR + Math.max(44, Math.min(110, width() * 0.2)); // how far away she still notices a shoe
+    const fits = () => Math.abs(shoeX - at) >= CLEAR && Math.abs(shoeX - at) <= reach() && Math.abs(shoeX - side()) >= HERO;
     const drop = () => {
         if (!game.playing || state !== 'aiming') return;
         const away = Math.abs(shoeX - at);
         if (away < CLEAR) return say('Not on her!');
-        if (Math.abs(shoeX - side()) < 32) return say('Not on me!');
-        near = away <= reach();
+        if (Math.abs(shoeX - side()) < HERO) return say('Not on me!');
+        near = away <= reach() + 10; // a little late still counts
         state = 'falling';
         clock = 0;
     };
@@ -214,9 +229,9 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
             clock += seconds;
             if (message > 0 && (message -= seconds) <= 0) warning.textContent = '';
             if (state === 'aiming') {
-                shoeX += heading * (width() - 32) / Math.max(1.3, 2.6 - game.score * 0.05) * seconds;
+                shoeX += heading * (width() - 32) / Math.max(1.6, 3.4 - game.score * 0.07) * seconds;
                 if (shoeX > width() - 16 || shoeX < 16) { heading = shoeX < 16 ? 1 : -1; shoeX = Math.max(16, Math.min(width() - 16, shoeX)); }
-                at += (right ? 1 : -1) * (width() / 2 - EDGE - CAUGHT) / Math.max(4.5, 10 - game.score * 0.2) * seconds;
+                at += (right ? 1 : -1) * (width() / 2 - EDGE - CAUGHT) / Math.max(5.5, 12 - game.score * 0.2) * seconds;
                 draw();
                 if (Math.abs(side() - at) <= CAUGHT) return over(`Luna found you and sat down. It may be hours. You slipped past ${game.score} ${game.score === 1 ? 'time' : 'times'}.`);
                 return;
