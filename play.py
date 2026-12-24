@@ -8,7 +8,7 @@ from accounts import Refused, everyone, one, run
 
 # XP per point, and the most points a second that real play can reach. Scores come from the browser,
 # so a result is refused if it is faster than that.
-GAMES = {'harvest': (2, 2.5), 'fence': (2, 2), 'feeder': (0.5, 7), 'memory': (0.5, 12)}
+GAMES = {'harvest': (2, 2.5), 'fence': (2, 2), 'feeder': (0.5, 7), 'luna': (4, 1), 'memory': (0.5, 12)}
 XP_PER_GAME, XP_PER_DAY = 100, 600
 ACORN_XP, SQUEAK_XP = 10, 25
 LONGEST_GAME = 3600

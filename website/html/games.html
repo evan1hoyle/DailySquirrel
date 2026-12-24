@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Games: Chester Acornson</title>
-    <meta name="description" content="Squirrel games: outrun Killer, dodge Willow, raid the feeder and find your acorns.">
+    <meta name="description" content="Squirrel games: outrun Killer, dodge Willow, distract Luna, raid the feeder and find your acorns.">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐿️</text></svg>">
-    <link rel="stylesheet" href="style.css?v=77908d68">
+    <link rel="stylesheet" href="style.css?v=5f68654b">
     <script src="theme.js?v=146a7b76"></script>
     <script src="visits.js?v=94805e13" defer></script>
-    <script src="script.js?v=c8b2678a" defer></script>
-    <script src="games.js?v=a7a7af05" defer></script>
+    <script src="script.js?v=d73e131b" defer></script>
+    <script src="games.js?v=9b90aad4" defer></script>
 </head>
 <body>
     <nav class="top-bar" aria-label="Main"><a href="/">Home</a><a href="/archives.html">Diary</a><a href="/games.html" aria-current=page>Games</a><a href="/peanut.html">Peanut</a><a href="/account.html">Account</a><button id="moon-btn" type="button">🌙</button></nav>
@@ -46,6 +46,15 @@
             <button class="btn red grab" type="button" disabled>Hold to grab seeds</button>
             <p class="message result" role="status"></p>
             <p class="soft">Hold the button, or hold Space. A raid lasts 45 seconds.</p>
+        </section>
+
+        <section class="card game" id="luna">
+            <h2>Shoes From the Sky</h2>
+            <p>Luna can't hear you, and she is scooting your way. Drop a shoe beside her. She will stare at the ceiling, waiting for the next one, and you can run past. Never drop one on her. We are not monsters.</p>
+            <div class="game-stats"><span>Passed: <span class="score">0</span></span><span>Shoes: <span class="shoes">👟👟👟</span></span><span>Best: <span class="best">0</span></span></div>
+            <div class="arena short shower"><div class="shelf"></div><div class="thing shoe">👟</div><p class="warning"></p><div class="thing luna"><img class="down" src="pics/luna-down.svg" alt="" draggable="false"><img class="up" src="pics/luna-up.svg" alt="" draggable="false"></div><div class="thing hero">🐿️</div><button class="btn start" type="button">Start sneaking</button></div>
+            <p class="message result" role="status"></p>
+            <p class="soft">Tap, click or press Space to drop the shoe. Three shoes too far away and you're out.</p>
         </section>
 
         <section class="card game" id="harvest">
