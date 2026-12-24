@@ -229,9 +229,9 @@ const move = (element, x, y, flip = false) => { element.style.transform = `trans
             clock += seconds;
             if (message > 0 && (message -= seconds) <= 0) warning.textContent = '';
             if (state === 'aiming') {
-                shoeX += heading * (width() - 32) / Math.max(1.6, 3.4 - game.score * 0.07) * seconds;
+                shoeX += heading * (width() - 32) / Math.max(1.4, 3.4 - game.score * 0.15) * seconds;
                 if (shoeX > width() - 16 || shoeX < 16) { heading = shoeX < 16 ? 1 : -1; shoeX = Math.max(16, Math.min(width() - 16, shoeX)); }
-                at += (right ? 1 : -1) * (width() / 2 - EDGE - CAUGHT) / Math.max(5.5, 12 - game.score * 0.2) * seconds;
+                at += (right ? 1 : -1) * (width() / 2 - EDGE - CAUGHT) / Math.max(5, 12 - game.score * 0.45) * seconds;
                 draw();
                 if (Math.abs(side() - at) <= CAUGHT) return over(`Luna found you and sat down. It may be hours. You slipped past ${game.score} ${game.score === 1 ? 'time' : 'times'}.`);
                 return;
